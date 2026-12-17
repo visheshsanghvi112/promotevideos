@@ -37,12 +37,18 @@ export async function POST(req: Request) {
 
   const { data: campaign } = await admin
     .from("campaigns")
-    .select("id, org_id, title")
+    .select("id, org_id, title, status")
     .eq("id", parsed.data.campaignId)
     .single();
 
   if (!campaign) {
     return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
+  }
+  if (["ended", "completed", "cancelled"].includes(campaign.status)) {
+    return NextResponse.json(
+      { error: "Ended or cancelled campaigns cannot receive new funding." },
+      { status: 400 }
+    );
   }
 
   const { data: member } = await admin

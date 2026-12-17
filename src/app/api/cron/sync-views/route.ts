@@ -31,9 +31,15 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string; 
     return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
   }
 
-  // Allow either Cron Secret header OR authenticated prototype user
+  // Allow either Cron Secret header OR authenticated user (scoped by role)
   const authHeader = req.headers.get("authorization");
-  const cronValid = process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`;
+  const cronValid = Boolean(
+    process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`
+  );
+
+  let callerUserId: string | null = null;
+  let callerIsAdmin = false;
+
   if (!cronValid) {
     const {
       data: { user },
@@ -41,24 +47,63 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string; 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    callerUserId = user.id;
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    callerIsAdmin = profile?.role === "admin";
   }
 
   const body = bodyOverride ?? (await req.json().catch(() => ({})));
   const submissionIdFilter = typeof body?.submissionId === "string" ? body.submissionId : null;
   const simulateIncrement = typeof body?.simulateViews === "number" ? body.simulateViews : null;
 
+  // Never allow creators or unprivileged accounts to inject synthetic simulateViews
+  if (simulateIncrement !== null) {
+    const allowSim = process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_SIMULATION === "true";
+    if (!allowSim || (!cronValid && !callerIsAdmin)) {
+      return NextResponse.json(
+        { error: "Synthetic view simulation is restricted to authorized non-production admin tests." },
+        { status: 403 }
+      );
+    }
+  }
+
   let query = admin
     .from("content_submissions")
-    .select("id, platform, canonical_post_id, current_views, reported_views, likes_count, comments_count, shares_count")
+    .select("id, user_id, campaign_id, platform, canonical_post_id, current_views, reported_views, likes_count, comments_count, shares_count, campaigns(org_id)")
     .in("status", ["approved", "tracking"]);
 
   if (submissionIdFilter) {
     query = query.eq("id", submissionIdFilter);
+  } else if (!cronValid && !callerIsAdmin && callerUserId) {
+    // Non-admin manual sync only refreshes the caller's own submissions
+    query = query.eq("user_id", callerUserId);
   }
 
   const { data: subs } = await query.limit(100);
   if (!subs || subs.length === 0) {
     return NextResponse.json({ ok: true, synced: 0, message: "No approved/tracking submissions to sync." });
+  }
+
+  if (submissionIdFilter && !cronValid && !callerIsAdmin && callerUserId) {
+    const target = subs[0];
+    const campRel = Array.isArray(target.campaigns) ? target.campaigns[0] : target.campaigns;
+    let allowed = target.user_id === callerUserId;
+    if (!allowed && campRel?.org_id) {
+      const { data: orgMem } = await admin
+        .from("org_members")
+        .select("id")
+        .eq("org_id", campRel.org_id)
+        .eq("user_id", callerUserId)
+        .maybeSingle();
+      allowed = Boolean(orgMem);
+    }
+    if (!allowed) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
   }
 
   const ytIds = subs

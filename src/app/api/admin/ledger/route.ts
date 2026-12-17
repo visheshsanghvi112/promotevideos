@@ -38,6 +38,11 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single();
+  if (profile?.role !== "admin") {
+    return NextResponse.json({ error: "Admin workspace required" }, { status: 403 });
+  }
+
   const [{ data: entries }, { data: withdrawals }, { data: pendingWallets }, { data: flags }, { data: logs }] =
     await Promise.all([
       admin.from("ledger_entries").select("direction, amount_minor"),

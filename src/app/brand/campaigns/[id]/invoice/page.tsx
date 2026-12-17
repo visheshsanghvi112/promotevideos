@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PrintButton } from "@/components/print-button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { getViewerSession } from "@/lib/data-service";
 import { formatMoney } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
 
@@ -14,8 +16,24 @@ export default async function BrandInvoicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const session = await getViewerSession();
   const admin = createAdminSupabase();
   if (!admin) notFound();
+  if (!session.user) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-16">
+        <Card className="mx-auto max-w-md p-8 text-center">
+          <p className="text-sm font-semibold">Authentication Required</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Sign in with an authorized Brand workspace account to view this invoice.
+          </p>
+          <Link href="/auth" className="mt-4 inline-block">
+            <Button size="sm">Sign in</Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
 
   const { data: orders } = await admin
     .from("payment_orders")
@@ -26,6 +44,29 @@ export default async function BrandInvoicePage({
 
   const order = orders?.[0];
   if (!order) notFound();
+
+  const { data: membership } = await admin
+    .from("org_members")
+    .select("member_role")
+    .eq("org_id", order.org_id)
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (!membership && session.user.role !== "admin") {
+    return (
+      <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-16">
+        <Card className="mx-auto max-w-md p-8 text-center">
+          <p className="text-sm font-semibold">Access Restricted</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Tax invoices are strictly private to the sponsoring brand workspace.
+          </p>
+          <Link href="/" className="mt-4 inline-block">
+            <Button size="sm" variant="outline">Back to Home</Button>
+          </Link>
+        </Card>
+      </div>
+    );
+  }
 
   const camp = Array.isArray(order.campaigns) ? order.campaigns[0] : order.campaigns;
   const org = Array.isArray(order.organizations) ? order.organizations[0] : order.organizations;
@@ -47,7 +88,7 @@ export default async function BrandInvoicePage({
         <Card className="space-y-6 p-8">
           <div className="flex items-start justify-between border-b border-[var(--border-hairline)] pb-6">
             <div>
-              <p className="text-lg font-semibold">TAX INVOICE (PROTOTYPE)</p>
+              <p className="text-lg font-semibold">TAX INVOICE</p>
               <p className="text-xs text-[var(--text-secondary)]">
                 Invoice #{order.id.slice(0, 8).toUpperCase()} ·{" "}
                 {new Date(order.created_at).toLocaleDateString("en-IN")}

@@ -15,9 +15,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
   }
 
-  const payload = JSON.parse(rawBody);
-  const eventId = req.headers.get("x-razorpay-event-id") ?? payload?.payload?.payment?.entity?.id ?? `${Date.now()}`;
-  const eventType = payload?.event ?? "unknown";
+  let payload: Record<string, unknown>;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "Malformed JSON webhook body" }, { status: 400 });
+  }
+
+  const paymentObj = (payload?.payload as { payment?: { entity?: { id?: string; order_id?: string } } } | undefined)
+    ?.payment?.entity;
+  const eventId = req.headers.get("x-razorpay-event-id") ?? paymentObj?.id ?? `${Date.now()}`;
+  const eventType = typeof payload?.event === "string" ? payload.event : "unknown";
 
   // Idempotent replay check
   const { error: whErr } = await admin.from("payment_webhooks").insert({
@@ -32,9 +40,8 @@ export async function POST(req: Request) {
   }
 
   if (eventType === "payment.captured") {
-    const paymentEntity = payload?.payload?.payment?.entity;
-    const providerOrderId = paymentEntity?.order_id;
-    const providerPaymentId = paymentEntity?.id;
+    const providerOrderId = paymentObj?.order_id;
+    const providerPaymentId = paymentObj?.id;
 
     if (providerOrderId && providerPaymentId) {
       const { data: order } = await admin

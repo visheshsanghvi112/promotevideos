@@ -68,6 +68,29 @@ export default async function BrandCampaignManagePage({
 
   if (!campaign) notFound();
 
+  const { data: membership } = await admin
+    .from("org_members")
+    .select("member_role")
+    .eq("org_id", campaign.org_id)
+    .eq("user_id", session.user.id)
+    .maybeSingle();
+
+  if (!membership && session.user.role !== "admin") {
+    return (
+      <AppShell session={session}>
+        <Card className="p-8 text-center">
+          <p className="text-sm font-semibold">Brand Workspace Access Required</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            You are not a member of the organization that owns this campaign.
+          </p>
+          <Link href="/brand" className="mt-4 inline-block">
+            <Button variant="outline">Back to Brand Studio</Button>
+          </Link>
+        </Card>
+      </AppShell>
+    );
+  }
+
   const budget = Array.isArray(campaign.campaign_budgets)
     ? campaign.campaign_budgets[0]
     : campaign.campaign_budgets;

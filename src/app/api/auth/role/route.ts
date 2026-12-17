@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { isAdminEmail } from "@/lib/env";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
 
 const RoleSchema = z.object({
@@ -27,6 +28,21 @@ export async function POST(req: Request) {
   }
 
   const { role } = parsed.data;
+
+  // Never allow unprivileged users to self-promote to admin in production
+  if (role === "admin") {
+    const { data: currentProfile } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+    if (currentProfile?.role !== "admin" && !isAdminEmail(user.email)) {
+      return NextResponse.json(
+        { error: "Admin access requires an authorized operator account." },
+        { status: 403 }
+      );
+    }
+  }
 
   const { error: updateErr } = await admin
     .from("profiles")

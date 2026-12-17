@@ -16,10 +16,26 @@ export default async function AdminPage() {
       <AppShell session={session}>
         <Card className="p-8 text-center">
           <p className="text-sm font-medium">
-            Sign in and switch to the Admin workspace to inspect ledger reconciliation.
+            Sign in with an authorized operator account to inspect ledger reconciliation.
           </p>
           <Link href="/auth" className="mt-4 inline-block">
             <Button>Sign in</Button>
+          </Link>
+        </Card>
+      </AppShell>
+    );
+  }
+
+  if (session.user.role !== "admin") {
+    return (
+      <AppShell session={session}>
+        <Card className="p-8 text-center">
+          <p className="text-sm font-semibold">Admin Access Restricted</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            This financial ledger &amp; moderation console is restricted to authorized Velo administrators.
+          </p>
+          <Link href="/" className="mt-4 inline-block">
+            <Button variant="outline">Back to Home</Button>
           </Link>
         </Card>
       </AppShell>

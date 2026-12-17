@@ -19,8 +19,9 @@ export async function POST(
     return NextResponse.json({ error: "Please sign in to join this campaign." }, { status: 401 });
   }
 
-  const [{ data: campaign }, { data: socials }] = await Promise.all([
+  const [{ data: campaign }, { data: budget }, { data: socials }] = await Promise.all([
     admin.from("campaigns").select("*").eq("id", campaignId).single(),
+    admin.from("campaign_budgets").select("remaining_pool_minor").eq("campaign_id", campaignId).maybeSingle(),
     admin
       .from("social_accounts")
       .select("id, platform, followers_count, status")
@@ -33,6 +34,12 @@ export async function POST(
   }
   if (campaign.status !== "active") {
     return NextResponse.json({ error: "Campaign is not accepting new participants." }, { status: 400 });
+  }
+  if (campaign.end_at && new Date(campaign.end_at).getTime() < Date.now()) {
+    return NextResponse.json({ error: "This campaign has ended." }, { status: 400 });
+  }
+  if (Number(budget?.remaining_pool_minor ?? 0) <= 0) {
+    return NextResponse.json({ error: "Campaign escrow pool is exhausted." }, { status: 400 });
   }
 
   // Enforce pre-join eligibility cleanly

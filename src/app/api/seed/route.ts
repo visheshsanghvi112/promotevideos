@@ -16,6 +16,16 @@ export async function POST() {
     return NextResponse.json({ error: "Sign in first to seed demo campaigns." }, { status: 401 });
   }
 
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") {
+    const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single();
+    if (profile?.role !== "admin") {
+      return NextResponse.json(
+        { error: "Demo seeding in production requires an authorized admin account." },
+        { status: 403 }
+      );
+    }
+  }
+
   const { count } = await admin.from("campaigns").select("id", { count: "exact", head: true });
   if ((count ?? 0) > 0) {
     return NextResponse.json({ ok: true, seeded: 0, message: "Campaigns already exist." });

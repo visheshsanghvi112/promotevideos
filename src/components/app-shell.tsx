@@ -85,7 +85,7 @@ export function AppShell({
     { href: "/wallet", label: "Wallet", icon: Wallet, show: activeRole === "creator" || !session.user },
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy, show: true },
     { href: "/brand", label: "Brand Studio", icon: Briefcase, show: activeRole === "brand" || Boolean(session.user) },
-    { href: "/admin", label: "Admin Ops", icon: ShieldCheck, show: activeRole === "admin" || Boolean(session.user) },
+    { href: "/admin", label: "Admin Ops", icon: ShieldCheck, show: Boolean(session.user?.canAccessAdmin) },
     { href: "/settings", label: "Settings", icon: Settings, show: Boolean(session.user) },
     { href: "/faq", label: "Help & FAQ", icon: HelpCircle, show: true },
   ].filter((item) => item.show);
@@ -177,7 +177,7 @@ export function AppShell({
               <span className="text-base">Velo</span>
             </Link>
             <Badge tone="neutral" className="hidden sm:inline-flex">
-              Free-Tier Prototype
+              Escrow Marketplace
             </Badge>
           </div>
 
@@ -193,7 +193,10 @@ export function AppShell({
             </button>
             {session.user && (
               <div className="hidden items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:flex">
-                {(["creator", "brand", "admin"] as const).map((r) => (
+                {(session.user.canAccessAdmin
+                  ? (["creator", "brand", "admin"] as const)
+                  : (["creator", "brand"] as const)
+                ).map((r) => (
                   <button
                     key={r}
                     type="button"

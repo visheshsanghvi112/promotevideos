@@ -1,5 +1,5 @@
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
-import { isSupabaseConfigured, getPublicEnvStatus } from "@/lib/env";
+import { isSupabaseConfigured, getPublicEnvStatus, isAdminEmail } from "@/lib/env";
 import { DEMO_CAMPAIGNS, type CampaignDTO } from "@/lib/demo-data";
 
 export interface ViewerSession {
@@ -11,6 +11,7 @@ export interface ViewerSession {
     username: string;
     displayName: string;
     role: "creator" | "brand" | "admin";
+    canAccessAdmin: boolean;
     avatarUrl: string | null;
     bio: string;
     telegramHandle: string | null;
@@ -101,6 +102,7 @@ export async function getViewerSession(): Promise<ViewerSession> {
       username: profile?.username ?? user.email?.split("@")[0] ?? "creator",
       displayName: profile?.display_name ?? profile?.username ?? "Creator",
       role: (profile?.role as "creator" | "brand" | "admin") ?? "creator",
+      canAccessAdmin: profile?.role === "admin" || isAdminEmail(user.email),
       avatarUrl: profile?.avatar_url ?? null,
       bio: profile?.bio ?? "",
       telegramHandle: profile?.telegram_handle ?? null,

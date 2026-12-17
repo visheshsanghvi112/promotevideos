@@ -75,10 +75,12 @@ async function run() {
   const suffix = Date.now().toString().slice(-6);
   const creatorEmail = `e2e.creator.${suffix}@example.com`;
   const brandEmail = `e2e.brand.${suffix}@example.com`;
+  const adminEmail = `e2e.admin.${suffix}@example.com`;
   const password = "VeloE2EPassword!2026";
 
   let creatorId = null;
   let brandId = null;
+  let adminId = null;
   let orgId = null;
   let campaignId = null;
   let campaignSlug = null;
@@ -114,10 +116,32 @@ async function run() {
     assert(!bErr && bAuth.user, `Failed creating brand: ${bErr?.message}`);
     brandId = bAuth.user.id;
 
-    const [creatorCookie, brandCookie] = await Promise.all([
+    const { data: aAuth, error: aErr } = await admin.auth.admin.createUser({
+      email: adminEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { username: `e2eadmin${suffix}`, role: "creator" },
+    });
+    assert(!aErr && aAuth.user, `Failed creating admin: ${aErr?.message}`);
+    adminId = aAuth.user.id;
+    await admin.from("profiles").update({ role: "admin" }).eq("id", adminId);
+
+    const [creatorCookie, brandCookie, adminCookie] = await Promise.all([
       signInAndGetCookieHeader(creatorEmail, password),
       signInAndGetCookieHeader(brandEmail, password),
+      signInAndGetCookieHeader(adminEmail, password),
     ]);
+
+    // Production RBAC checks: unprivileged user CANNOT self-promote to admin or read admin ledger
+    const selfPromoteRes = await apiJson("/api/auth/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ role: "admin" }),
+    });
+    assert.equal(selfPromoteRes.status, 403, "Expected 403 blocking self-promotion to admin");
+
+    const unprivLedgerRes = await apiJson("/api/admin/ledger", { headers: { Cookie: creatorCookie } });
+    assert.equal(unprivLedgerRes.status, 403, "Expected 403 blocking non-admin ledger GET");
 
     // 3. Profile update + social account linking + duplicate-owner protection
     const profRes = await apiJson("/api/profile", {
@@ -232,11 +256,20 @@ async function run() {
     });
     assert.equal(verifyPayRes.status, 200, `Payment verify failed: ${verifyPayRes.text}`);
 
-    // GST Invoice must render cleanly
+    // GST Invoice must render cleanly for brand owner, and be blocked (404) for unrelated creator
     const invRes = await fetch(`${BASE_URL}/brand/campaigns/${campaignId}/invoice`, {
       headers: { Cookie: brandCookie },
     });
     assert.equal(invRes.status, 200, "GST Invoice page returned non-200");
+
+    const unprivInvRes = await fetch(`${BASE_URL}/brand/campaigns/${campaignId}/invoice`, {
+      headers: { Cookie: creatorCookie },
+    });
+    const unprivInvHtml = await unprivInvRes.text();
+    assert(
+      !unprivInvHtml.includes("TAX INVOICE") && !unprivInvHtml.includes(orderRes.json.orderId),
+      "Creator must NOT receive another brand's GST invoice or Razorpay order ID in HTML"
+    );
 
     // 5. Creator Bookmark, Join, Attribution Link & /r/[code] click
     const bmRes = await apiJson(`/api/campaigns/${campaignId}/bookmark`, {
@@ -265,6 +298,17 @@ async function run() {
       clickRes.headers.get("location")?.includes("utm_source=velo"),
       "Redirect location missing utm_source=velo"
     );
+
+    // Spoofed upload (HTML bytes pretending to be PNG) must fail 400
+    const spoofFd = new FormData();
+    spoofFd.append("file", new Blob(["<script>alert(1)</script>"], { type: "image/png" }), "fake.png");
+    spoofFd.append("folder", "proofs");
+    const spoofRes = await fetch(`${BASE_URL}/api/upload`, {
+      method: "POST",
+      headers: { Cookie: creatorCookie },
+      body: spoofFd,
+    });
+    assert.equal(spoofRes.status, 400, "Expected 400 rejecting spoofed PNG magic bytes");
 
     // 6. Upload 1x1 PNG Insights proof to Supabase Storage
     const png1x1 = Buffer.from(
@@ -320,6 +364,14 @@ async function run() {
     });
     assert.equal(approveYtRes.status, 200, "Brand approval of YouTube clip failed");
 
+    // Unprivileged creator must NOT be allowed to pass simulateViews
+    const cheatSyncRes = await apiJson("/api/cron/sync-views", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ submissionId: ytSubId, simulateViews: 999999 }),
+    });
+    assert.equal(cheatSyncRes.status, 403, "Expected 403 blocking creator simulateViews");
+
     const syncYtRes = await apiJson("/api/cron/sync-views", {
       method: "POST",
       headers: {
@@ -368,15 +420,9 @@ async function run() {
     assert.equal(verifyIgRes.status, 200, `IG verify views failed: ${verifyIgRes.text}`);
 
     // 9. Admin Release Hold -> Creator Withdraw INR 500 -> Admin Settle -> Ledger Balanced!
-    await apiJson("/api/auth/role", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: brandCookie },
-      body: JSON.stringify({ role: "admin" }),
-    });
-
     const relRes = await apiJson("/api/admin/ledger", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
       body: JSON.stringify({ action: "release_pending", userId: creatorId, amountMinor: 100000 }),
     });
     assert.equal(relRes.status, 200, `Pending release failed: ${relRes.text}`);
@@ -395,7 +441,7 @@ async function run() {
 
     const settleRes = await apiJson("/api/admin/ledger", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
       body: JSON.stringify({
         action: "finalize_withdrawal",
         withdrawalId: wdRes.json.result.withdrawal_id,
@@ -405,7 +451,7 @@ async function run() {
     assert.equal(settleRes.status, 200, `Admin withdrawal settle failed: ${settleRes.text}`);
 
     // Double-entry reconciliation + Refund remaining campaign pool + Soft deletion toggle + Brand/Creator UI routes
-    const ledgerCheck = await apiJson("/api/admin/ledger", { headers: { Cookie: brandCookie } });
+    const ledgerCheck = await apiJson("/api/admin/ledger", { headers: { Cookie: adminCookie } });
     assert.equal(ledgerCheck.json?.reconciliation?.balanced, true, "Ledger debits != credits!");
 
     const refundRes = await apiJson(`/api/brand/campaigns/${campaignId}/actions`, {
@@ -423,9 +469,8 @@ async function run() {
     assert.equal(delReqRes.status, 200, "Soft deletion scheduling failed");
 
     for (const p of [`/campaigns/${campaignSlug}`, "/my-campaigns", "/wallet", "/settings", "/brand", `/brand/campaigns/${campaignId}`, "/admin"]) {
-      const pageRes = await fetch(`${BASE_URL}${p}`, {
-        headers: { Cookie: p.startsWith("/brand") || p === "/admin" ? brandCookie : creatorCookie },
-      });
+      const cookie = p === "/admin" ? adminCookie : p.startsWith("/brand") ? brandCookie : creatorCookie;
+      const pageRes = await fetch(`${BASE_URL}${p}`, { headers: { Cookie: cookie } });
       assert.equal(pageRes.status, 200, `Authenticated route ${p} returned ${pageRes.status}`);
     }
 
@@ -437,7 +482,7 @@ async function run() {
     if (uploadedProofPath) {
       await admin.storage.from("velo-media").remove([uploadedProofPath]);
     }
-    const ownerIds = [creatorId, brandId, orgId, campaignId].filter(Boolean);
+    const ownerIds = [creatorId, brandId, adminId, orgId, campaignId].filter(Boolean);
     if (ownerIds.length > 0) {
       const { data: wallets } = await admin
         .from("wallet_accounts")
@@ -477,11 +522,13 @@ async function run() {
     }
     if (creatorId) await admin.from("audit_logs").delete().eq("actor_id", creatorId);
     if (brandId) await admin.from("audit_logs").delete().eq("actor_id", brandId);
+    if (adminId) await admin.from("audit_logs").delete().eq("actor_id", adminId);
     if (campaignId) await admin.from("payment_orders").delete().eq("campaign_id", campaignId);
     if (campaignId) await admin.from("campaigns").delete().eq("id", campaignId);
     if (orgId) await admin.from("organizations").delete().eq("id", orgId);
     if (creatorId) await admin.auth.admin.deleteUser(creatorId);
     if (brandId) await admin.auth.admin.deleteUser(brandId);
+    if (adminId) await admin.auth.admin.deleteUser(adminId);
     console.log("Cleaned up all E2E test users, storage proofs, campaigns, and ledger entries.");
   }
 }

@@ -29,6 +29,16 @@ export function isRazorpayWebhookConfigured(): boolean {
   return Boolean(secret && !secret.includes("your_"));
 }
 
+export function isAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const raw = process.env.ADMIN_EMAILS ?? "";
+  const list = raw
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email.trim().toLowerCase());
+}
+
 export function getPublicEnvStatus() {
   return {
     supabase: isSupabaseConfigured(),

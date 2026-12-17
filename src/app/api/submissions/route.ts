@@ -66,7 +66,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: canonical.error }, { status: 400 });
   }
 
-  const [{ data: participation }, { data: social }, { data: campaign }] = await Promise.all([
+  const [{ data: participation }, { data: social }, { data: campaign }, { data: budget }] = await Promise.all([
     admin
       .from("campaign_participations")
       .select("id, status")
@@ -78,11 +78,18 @@ export async function POST(req: Request) {
       .select("id, user_id, platform, status")
       .eq("id", input.socialAccountId)
       .maybeSingle(),
-    admin.from("campaigns").select("id, status, platforms, title").eq("id", input.campaignId).single(),
+    admin.from("campaigns").select("id, status, platforms, title, end_at").eq("id", input.campaignId).single(),
+    admin.from("campaign_budgets").select("remaining_pool_minor").eq("campaign_id", input.campaignId).maybeSingle(),
   ]);
 
   if (!campaign || campaign.status !== "active") {
     return NextResponse.json({ error: "Campaign is not active." }, { status: 400 });
+  }
+  if (campaign.end_at && new Date(campaign.end_at).getTime() < Date.now()) {
+    return NextResponse.json({ error: "Campaign submission window has ended." }, { status: 400 });
+  }
+  if (Number(budget?.remaining_pool_minor ?? 0) <= 0) {
+    return NextResponse.json({ error: "Campaign escrow pool is exhausted." }, { status: 400 });
   }
   if (!campaign.platforms.includes(input.platform)) {
     return NextResponse.json({ error: `Campaign does not accept ${input.platform}.` }, { status: 400 });

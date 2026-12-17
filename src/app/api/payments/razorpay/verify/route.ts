@@ -41,12 +41,26 @@ export async function POST(req: Request) {
 
   const { data: order } = await admin
     .from("payment_orders")
-    .select("id")
+    .select("id, org_id")
     .eq("provider_order_id", parsed.data.razorpay_order_id)
     .single();
 
   if (!order) {
     return NextResponse.json({ error: "Payment order not found" }, { status: 404 });
+  }
+
+  const [{ data: profile }, { data: membership }] = await Promise.all([
+    admin.from("profiles").select("role").eq("id", user.id).single(),
+    admin
+      .from("org_members")
+      .select("member_role")
+      .eq("org_id", order.org_id)
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+
+  if (!membership && profile?.role !== "admin") {
+    return NextResponse.json({ error: "Forbidden: order belongs to another workspace" }, { status: 403 });
   }
 
   const { data: rpcRes, error: rpcErr } = await admin.rpc("fund_campaign_escrow", {
