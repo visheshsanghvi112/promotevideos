@@ -211,13 +211,13 @@ export function CampaignsExplorer({
             const isSaved = bookmarked.has(c.id);
             return (
               <div key={c.id} className="relative">
-                <CampaignCard campaign={c} />
+                <CampaignCard campaign={c} hasBookmarkButton />
                 <button
                   type="button"
                   onClick={() => toggleBookmark(c.id)}
                   aria-label={isSaved ? "Remove bookmark" : "Bookmark campaign"}
                   className={cn(
-                    "absolute right-4 top-4 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 backdrop-blur-sm transition-colors cursor-pointer",
+                    "absolute right-6 top-6 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm transition-colors cursor-pointer",
                     isSaved
                       ? "text-[var(--accent)] border-[var(--accent)]/40"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Camera, CheckCircle2, Clock, Eye, Sparkles, TrendingUp, Video } from "lucide-react";
+import { AlertCircle, ArrowRight, Briefcase, Camera, CheckCircle2, Clock, Eye, ShieldCheck, Sparkles, TrendingUp, Video, Zap } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { CampaignCard } from "@/components/campaign-card";
+import { HeroPayoutSimulator } from "@/components/hero-payout-simulator";
 import { PerformanceChart } from "@/components/performance-chart";
 import { SeedButton } from "@/components/seed-button";
 import { Badge, Card } from "@/components/ui/card";
@@ -138,25 +139,25 @@ export default async function HomePage() {
 
             {/* 4 Key KPI Cards answering all creator financial questions */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Card className="p-5">
+              <Card interactive className="p-5">
                 <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>Available to withdraw</span>
                   <CheckCircle2 className="h-4 w-4 text-[var(--status-positive)]" />
                 </div>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">
+                <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
                   {formatMoney(session.wallet.availableMinor, "INR")}
                 </p>
-                <Link href="/wallet" className="mt-2 inline-block text-xs font-medium text-[var(--accent)]">
-                  Open wallet &amp; payout settings
+                <Link href="/wallet" className="mt-2 inline-block text-xs font-medium text-[var(--accent)] hover:underline">
+                  Open wallet &amp; payout rails
                 </Link>
               </Card>
 
-              <Card className="p-5">
+              <Card interactive className="p-5">
                 <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>Pending hold (T+7)</span>
                   <Clock className="h-4 w-4 text-[var(--status-warning)]" />
                 </div>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">
+                <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
                   {formatMoney(session.wallet.pendingMinor, "INR")}
                 </p>
                 <p className="mt-2 text-xs text-[var(--text-secondary)]">
@@ -164,12 +165,12 @@ export default async function HomePage() {
                 </p>
               </Card>
 
-              <Card className="p-5">
+              <Card interactive className="p-5">
                 <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>Verified views</span>
                   <Eye className="h-4 w-4 text-[var(--accent)]" />
                 </div>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">
+                <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
                   {formatCompactNumber(creatorStats.totalViews)}
                 </p>
                 <p className="mt-2 text-xs text-[var(--text-secondary)]">
@@ -177,12 +178,12 @@ export default async function HomePage() {
                 </p>
               </Card>
 
-              <Card className="p-5">
+              <Card interactive className="p-5">
                 <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>Submissions</span>
                   <Video className="h-4 w-4 text-[var(--text-secondary)]" />
                 </div>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">
+                <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
                   {creatorStats.approvedSubs + creatorStats.pendingSubs + creatorStats.deniedSubs}
                 </p>
                 <div className="mt-2 flex items-center gap-2 text-xs tabular-nums">
@@ -312,34 +313,85 @@ export default async function HomePage() {
             </div>
           </section>
         ) : (
-          /* Public Visitor Hero */
-          <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-7 shadow-[var(--shadow-card)] sm:p-10">
-            <div className="max-w-2xl space-y-4">
-              <Badge tone="accent">Creator &amp; Brand Distribution Marketplace</Badge>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                Turn authentic short-form &amp; B2B reach into transparent payouts.
-              </h1>
-              <p className="text-base leading-relaxed text-[var(--text-secondary)]">
-                Brands fund verified escrow budgets in minutes with Razorpay Test Mode and review clips in one inbox. Creators see exact rules, caps, and remaining pools before joining—and withdraw via UPI, bank transfer, or USDC.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <Link href="/auth?tab=register">
-                  <Button size="lg" variant="primary">
-                    Start as Creator
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link href="/brand/new">
-                  <Button size="lg" variant="outline">
-                    Launch a Brand Campaign
-                  </Button>
-                </Link>
-                <Link href="/campaigns">
-                  <Button size="lg" variant="ghost">
-                    Browse {campaigns.length} Live Campaigns
-                  </Button>
-                </Link>
+          /* Public Visitor Hero + Interactive Simulator */
+          <section className="space-y-6">
+            <div className="grid items-center gap-8 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-7 shadow-[var(--shadow-card)] sm:p-10 lg:grid-cols-12">
+              <div className="space-y-5 lg:col-span-7">
+                <Badge tone="accent">
+                  <Zap className="h-3 w-3" />
+                  Performance Creator &amp; Brand Marketplace
+                </Badge>
+                <h1 className="text-3xl font-semibold tracking-[-0.03em] leading-[1.08] sm:text-5xl">
+                  Turn authentic reach into verified, escrow-backed payouts.
+                </h1>
+                <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+                  Brands fund transparent escrow pools in two minutes via Razorpay Checkout and review clips in one inbox. Creators see exact rules, view floors, and caps upfront—then withdraw via UPI, IMPS, or USDC.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Link href="/auth?tab=register">
+                    <Button size="lg" variant="primary">
+                      Start as Creator
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                  <Link href="/brand/new">
+                    <Button size="lg" variant="outline">
+                      Launch Brand Campaign
+                    </Button>
+                  </Link>
+                  <Link href="/campaigns">
+                    <Button size="lg" variant="ghost">
+                      Explore {campaigns.length} Live Pools
+                    </Button>
+                  </Link>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-positive)]" />
+                    Double-entry PostgreSQL ledger
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    YouTube Data API v3 + IG Proof
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Briefcase className="h-3.5 w-3.5 text-[var(--text-primary)]" />
+                    GST invoicing &amp; unspent refunds
+                  </span>
+                </div>
               </div>
+
+              <div className="lg:col-span-5">
+                <HeroPayoutSimulator />
+              </div>
+            </div>
+
+            {/* Two-Sided Architecture Bento */}
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card interactive className="p-6">
+                <div className="flex items-center justify-between">
+                  <Badge tone="accent">For Creators &amp; Clip Operators</Badge>
+                  <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+                </div>
+                <h2 className="mt-3 text-lg font-semibold tracking-tight">
+                  No hidden rules. Predictable CPM &amp; hybrid payouts.
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Inspect minimum view thresholds, follower gates, remaining campaign escrow, and attribution links before joining—then track every accrual entry in your wallet ledger.
+                </p>
+              </Card>
+              <Card interactive className="p-6">
+                <div className="flex items-center justify-between">
+                  <Badge tone="positive">For Growth &amp; Brand Teams</Badge>
+                  <Briefcase className="h-4 w-4 text-[var(--status-positive)]" />
+                </div>
+                <h2 className="mt-3 text-lg font-semibold tracking-tight">
+                  Self-serve escrow, bulk clip review, and live ROI telemetry.
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Launch campaigns in minutes, bulk-approve verified clips, inspect creator Insights screenshots, track click attribution, and refund unspent budget anytime.
+                </p>
+              </Card>
             </div>
           </section>
         )}

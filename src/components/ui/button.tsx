@@ -8,25 +8,25 @@ export function cn(...inputs: (string | undefined | null | false)[]) {
 }
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-medium transition-all duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         primary:
-          "bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] shadow-xs",
+          "bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(0,0,0,0.12)]",
         secondary:
-          "bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:opacity-85",
+          "bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:brightness-95 dark:hover:brightness-110",
         outline:
-          "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
+          "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]/50 shadow-2xs",
         ghost:
-          "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]",
+          "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/70",
         danger:
-          "bg-[var(--status-danger)] text-white hover:opacity-90",
+          "bg-[var(--status-danger)] text-white hover:opacity-90 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
+        sm: "h-8 px-3 text-xs rounded-lg",
         md: "h-9 px-4 text-sm",
-        lg: "h-11 px-5 text-sm",
+        lg: "h-11 px-5 text-sm font-semibold",
       },
     },
     defaultVariants: {

@@ -3,11 +3,45 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownToLine, CheckCircle2, Clock, Lock, Share2, ShieldAlert } from "lucide-react";
+import {
+  ArrowDownToLine,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Coins,
+  Lock,
+  Share2,
+  ShieldAlert,
+  Smartphone,
+} from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { RevenueCardModal } from "./revenue-card-modal";
 import { Button, cn } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+
+const PAYOUT_RAILS = [
+  {
+    id: "upi",
+    label: "UPI Instant",
+    sub: "RazorpayX Test Rail · ₹0 fee",
+    placeholder: "name@okaxis",
+    icon: Smartphone,
+  },
+  {
+    id: "bank_imps",
+    label: "Bank IMPS",
+    sub: "Indian Bank Account / IFSC",
+    placeholder: "Acct · IFSC",
+    icon: Building2,
+  },
+  {
+    id: "usdc_test",
+    label: "Solana USDC",
+    sub: "Testnet settlement",
+    placeholder: "Solana wallet address",
+    icon: Coins,
+  },
+] as const;
 
 export function WalletClient({
   username,
@@ -47,7 +81,9 @@ export function WalletClient({
   const router = useRouter();
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showShareCard, setShowShareCard] = useState(false);
-  const [ledgerFilter, setLedgerFilter] = useState<"all" | "accrual" | "release" | "withdrawal" | "clawback">("all");
+  const [ledgerFilter, setLedgerFilter] = useState<
+    "all" | "accrual" | "release" | "withdrawal" | "clawback"
+  >("all");
   const [rail, setRail] = useState<"upi" | "bank_imps" | "usdc_test">("upi");
   const [destination, setDestination] = useState(defaultUpi);
   const [amountInr, setAmountInr] = useState("500");
@@ -55,6 +91,11 @@ export function WalletClient({
 
   const minWithdrawMinor = 50000; // ₹500
   const canWithdraw = wallet.availableMinor >= minWithdrawMinor;
+  const totalAccountMinor =
+    wallet.availableMinor + wallet.pendingMinor + wallet.clearingMinor + wallet.reservedMinor;
+
+  const pctOf = (v: number) =>
+    totalAccountMinor > 0 ? Math.max(v > 0 ? 4 : 0, Math.round((v / totalAccountMinor) * 100)) : 0;
 
   async function handleWithdraw(e: React.FormEvent) {
     e.preventDefault();
@@ -91,130 +132,211 @@ export function WalletClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Wallet &amp; Payouts</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Segregated integer-minor-unit balances backed by PostgreSQL double-entry ledger.
-          </p>
+      {/* Wallet Hero Card */}
+      <Card className="overflow-hidden p-6 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Total Creator Wallet Balance
+            </span>
+            <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">
+              {formatMoney(totalAccountMinor, "INR")}
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Available now:{" "}
+              <strong className="text-[var(--status-positive)] tabular-nums">
+                {formatMoney(wallet.availableMinor, "INR")}
+              </strong>{" "}
+              · Backed by PostgreSQL double-entry ledger
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => setShowShareCard(true)}>
+              <Share2 className="h-4 w-4" />
+              Revenue Card
+            </Button>
+            <Button variant="primary" onClick={() => setShowWithdraw(!showWithdraw)}>
+              <ArrowDownToLine className="h-4 w-4" />
+              {showWithdraw ? "Close Payout" : "Withdraw funds"}
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setShowShareCard(true)}>
-            <Share2 className="h-4 w-4" />
-            Revenue Card
-          </Button>
-          {/* Always clickable so creators can inspect minimum ₹500 threshold & rails even at ₹0 */}
-          <Button variant="primary" onClick={() => setShowWithdraw(!showWithdraw)}>
-            <ArrowDownToLine className="h-4 w-4" />
-            Withdraw funds
-          </Button>
+
+        {/* Multi-Bucket Allocation Bar */}
+        <div className="mt-6 space-y-2">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            {wallet.availableMinor > 0 && (
+              <div
+                className="h-full bg-[var(--status-positive)] transition-all duration-300"
+                style={{ width: `${pctOf(wallet.availableMinor)}%` }}
+              />
+            )}
+            {wallet.pendingMinor > 0 && (
+              <div
+                className="h-full bg-[var(--status-warning)] transition-all duration-300"
+                style={{ width: `${pctOf(wallet.pendingMinor)}%` }}
+              />
+            )}
+            {wallet.clearingMinor > 0 && (
+              <div
+                className="h-full bg-[var(--accent)] transition-all duration-300"
+                style={{ width: `${pctOf(wallet.clearingMinor)}%` }}
+              />
+            )}
+            {wallet.reservedMinor > 0 && (
+              <div
+                className="h-full bg-[var(--text-secondary)] transition-all duration-300"
+                style={{ width: `${pctOf(wallet.reservedMinor)}%` }}
+              />
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[var(--status-positive)]" />
+              Available ({formatMoney(wallet.availableMinor, "INR")})
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[var(--status-warning)]" />
+              Pending T+7 ({formatMoney(wallet.pendingMinor, "INR")})
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+              Clearing ({formatMoney(wallet.clearingMinor, "INR")})
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[var(--text-secondary)]" />
+              Reserved ({formatMoney(wallet.reservedMinor, "INR")})
+            </span>
+          </div>
         </div>
-      </div>
+      </Card>
 
       {/* 4 Segregated Balance Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p-5">
+        <Card interactive className="p-5">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Available to withdraw</span>
             <CheckCircle2 className="h-4 w-4 text-[var(--status-positive)]" />
           </div>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
             {formatMoney(wallet.availableMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Min withdrawal ₹500.00</p>
         </Card>
 
-        <Card className="p-5">
+        <Card interactive className="p-5">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Pending hold (T+7)</span>
             <Clock className="h-4 w-4 text-[var(--status-warning)]" />
           </div>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
             {formatMoney(wallet.pendingMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Releases after verification hold</p>
         </Card>
 
-        <Card className="p-5">
+        <Card interactive className="p-5">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>In withdrawal clearing</span>
             <Lock className="h-4 w-4 text-[var(--accent)]" />
           </div>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
             {formatMoney(wallet.clearingMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Locked pending rail settlement</p>
         </Card>
 
-        <Card className="p-5">
+        <Card interactive className="p-5">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Reserved / disputed</span>
             <ShieldAlert className="h-4 w-4 text-[var(--text-secondary)]" />
           </div>
-          <p className="mt-2 text-2xl font-semibold tabular-nums">
+          <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
             {formatMoney(wallet.reservedMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Held if review flagged</p>
         </Card>
       </div>
 
-      {/* Unlocked Withdraw Panel */}
+      {/* Tactile Rail Selector & Withdraw Panel */}
       {showWithdraw && (
         <Card className="p-6">
-          <h2 className="text-base font-semibold">Request Payout</h2>
+          <h2 className="text-base font-semibold">Select Payout Rail</h2>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Zero platform withdrawal fees. Minimum withdrawal is ₹500.00. In prototype mode, requests appear in Admin Ops for instant settlement or failure-revert testing.
+            Zero platform withdrawal fees. Minimum withdrawal is ₹500.00. Requests lock funds atomically into clearing.
           </p>
 
-          <form onSubmit={handleWithdraw} className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Payout Rail
-              </label>
-              <select
-                value={rail}
-                onChange={(e) => setRail(e.target.value as typeof rail)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
-              >
-                <option value="upi">UPI (RazorpayX Test)</option>
-                <option value="bank_imps">Bank IMPS (India)</option>
-                <option value="usdc_test">Solana USDC (Testnet)</option>
-              </select>
+          <form onSubmit={handleWithdraw} className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {PAYOUT_RAILS.map((item) => {
+                const Icon = item.icon;
+                const active = rail === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setRail(item.id)}
+                    className={cn(
+                      "flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-all cursor-pointer",
+                      active
+                        ? "border-[var(--accent)] bg-[var(--accent)]/8 shadow-2xs"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                        active
+                          ? "bg-[var(--accent)] text-white"
+                          : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">{item.label}</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{item.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                {rail === "upi" ? "UPI ID" : rail === "bank_imps" ? "Account / IFSC" : "Solana Address"}
-              </label>
-              <input
-                required
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder={rail === "upi" ? "name@okaxis" : "Destination"}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  {rail === "upi" ? "UPI ID" : rail === "bank_imps" ? "Account / IFSC" : "Solana Address"}
+                </label>
+                <input
+                  required
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                  placeholder={PAYOUT_RAILS.find((r) => r.id === rail)?.placeholder}
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  Amount (INR)
+                </label>
+                <input
+                  type="number"
+                  min={500}
+                  step={1}
+                  required
+                  value={amountInr}
+                  onChange={(e) => setAmountInr(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
+                />
+              </div>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Amount (INR)
-              </label>
-              <input
-                type="number"
-                min={500}
-                step={1}
-                required
-                value={amountInr}
-                onChange={(e) => setAmountInr(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
-              />
-            </div>
-
-            <div className="flex items-center justify-between gap-3 sm:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--bg-canvas)] px-4 py-3">
               <span className="text-xs text-[var(--text-secondary)]">
                 {canWithdraw
-                  ? `Ready to lock up to ${formatMoney(wallet.availableMinor, "INR")}.`
-                  : "Available balance is below ₹500.00—run View Sync & release pending hold in Admin Ops to test."}
+                  ? `Ready to lock up to ${formatMoney(wallet.availableMinor, "INR")} · Fee: ₹0.00`
+                  : "Available balance is below ₹500.00 — release a T+7 pending hold in Admin Ops to test payouts."}
               </span>
               <Button type="submit" disabled={!canWithdraw || submitting}>
                 {submitting ? "Locking..." : "Submit withdrawal request"}
@@ -251,7 +373,7 @@ export function WalletClient({
                     <td className="py-3 pr-4 text-right font-semibold tabular-nums">
                       {formatMoney(w.amount_minor, "INR")}
                     </td>
-                    <td className="py-3 pr-4 text-xs text-[var(--text-secondary)]">
+                    <td className="py-3 pr-4 font-mono text-xs text-[var(--text-secondary)]">
                       {w.provider_ref ?? "Awaiting approval"}
                     </td>
                     <td className="py-3 text-right">
@@ -299,7 +421,7 @@ export function WalletClient({
                 type="button"
                 onClick={() => setLedgerFilter(f.id)}
                 className={cn(
-                  "rounded-lg px-2.5 py-1 font-medium cursor-pointer",
+                  "rounded-lg px-2.5 py-1 font-medium cursor-pointer transition-colors",
                   ledgerFilter === f.id
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                     : "text-[var(--text-secondary)]"

@@ -113,14 +113,51 @@ function AuthFormInner() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] px-4 py-12">
-      <Card className="w-full max-w-md p-7">
-        <div className="mb-6 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
-              V
+      <div className="grid w-full max-w-4xl items-stretch gap-6 lg:grid-cols-12">
+        {/* Left Credibility & Marketplace Preview Panel */}
+        <Card className="hidden flex-col justify-between p-8 lg:col-span-5 lg:flex">
+          <div className="space-y-5">
+            <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)] text-xs font-bold text-white shadow-xs">
+                V
+              </span>
+              <span className="text-lg">Velo</span>
+            </Link>
+            <h2 className="text-2xl font-semibold tracking-tight leading-snug">
+              Transparent payouts for creators. Live ROI for brands.
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+              One account lets you switch seamlessly between Creator earnings, Brand campaign launches, and Admin ledger verification.
+            </p>
+          </div>
+
+          <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5 text-xs text-[var(--text-secondary)]">
+            <div className="flex items-center justify-between">
+              <span>Escrow rails</span>
+              <span className="font-medium text-[var(--text-primary)]">Razorpay Test + Double-Entry</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Tracking engines</span>
+              <span className="font-medium text-[var(--text-primary)]">YouTube API v3 + IG Proof</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Creator payouts</span>
+              <span className="font-medium text-[var(--text-primary)]">UPI / Bank IMPS / USDC</span>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="w-full p-7 lg:col-span-7">
+          <div className="mb-6 flex items-center justify-between">
+            <Link href="/" className="flex items-center gap-2 font-semibold lg:hidden">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
+                V
+              </span>
+              <span>Velo</span>
+            </Link>
+            <span className="hidden text-xs font-medium text-[var(--text-secondary)] lg:inline">
+              Workspace Access
             </span>
-            <span>Velo</span>
-          </Link>
           <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
             {(["login", "register", "magic"] as const).map((t) => (
               <button
@@ -292,7 +329,8 @@ function AuthFormInner() {
         >
           Continue with Google
         </Button>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

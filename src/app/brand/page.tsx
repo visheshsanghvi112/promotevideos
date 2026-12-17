@@ -109,40 +109,52 @@ export default async function BrandDashboardPage() {
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {campaigns.map((c) => (
-              <Card key={c.id} className="flex flex-col justify-between p-5">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge tone={c.status === "active" ? "positive" : "warning"}>
-                      {c.status.replace("_", " ")}
-                    </Badge>
-                    {c.pending_reviews > 0 && (
-                      <Badge tone="accent">{c.pending_reviews} pending review</Badge>
-                    )}
+            {campaigns.map((c) => {
+              const spentPct =
+                c.funded_pool_minor > 0
+                  ? Math.min(100, Math.round(((c.funded_pool_minor - c.remaining_pool_minor) / c.funded_pool_minor) * 100))
+                  : 0;
+              return (
+                <Card key={c.id} interactive className="flex flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone={c.status === "active" ? "positive" : "warning"}>
+                        {c.status.replace("_", " ")}
+                      </Badge>
+                      {c.pending_reviews > 0 && (
+                        <Badge tone="accent">{c.pending_reviews} pending review</Badge>
+                      )}
+                    </div>
+                    <h2 className="mt-3 text-base font-semibold tracking-tight">{c.title}</h2>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
+                      CPM {formatMoney(c.cpm_minor, c.currency)} · Remaining{" "}
+                      {formatMoney(c.remaining_pool_minor, c.currency)} /{" "}
+                      {formatMoney(c.funded_pool_minor, c.currency)}
+                    </p>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent)]"
+                        style={{ width: `${spentPct}%` }}
+                      />
+                    </div>
                   </div>
-                  <h2 className="mt-3 text-base font-semibold">{c.title}</h2>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
-                    CPM {formatMoney(c.cpm_minor, c.currency)} · Remaining{" "}
-                    {formatMoney(c.remaining_pool_minor, c.currency)} /{" "}
-                    {formatMoney(c.funded_pool_minor, c.currency)}
-                  </p>
-                </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-hairline)] pt-4">
-                  <Link href={`/brand/campaigns/${c.id}`} className="flex-1">
-                    <Button variant="primary" size="sm" className="w-full">
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
-                      Moderate &amp; Fund
-                    </Button>
-                  </Link>
-                  <Link href={`/campaigns/${c.slug}`}>
-                    <Button variant="outline" size="sm">
-                      Public View
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            ))}
+                  <div className="mt-4 flex items-center gap-2 border-t border-[var(--border-hairline)] pt-4">
+                    <Link href={`/brand/campaigns/${c.id}`} className="flex-1">
+                      <Button variant="primary" size="sm" className="w-full">
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        Moderate &amp; Fund
+                      </Button>
+                    </Link>
+                    <Link href={`/campaigns/${c.slug}`}>
+                      <Button variant="outline" size="sm">
+                        Public View
+                      </Button>
+                    </Link>
+                  </div>
+                </Card>
+              );
+            })}
           </div>
         )}
       </div>

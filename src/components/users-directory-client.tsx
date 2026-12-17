@@ -87,7 +87,7 @@ export function UsersDirectoryClient({ creators }: { creators: PublicCreatorRow[
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((c) => (
             <Link key={c.id} href={`/u/${c.username}`} className="group block">
-              <Card className="flex h-full flex-col justify-between p-5 transition-colors hover:border-[var(--accent)]/40">
+              <Card interactive className="flex h-full flex-col justify-between p-5">
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">

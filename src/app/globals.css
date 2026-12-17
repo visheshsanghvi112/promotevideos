@@ -3,33 +3,45 @@
 :root {
   --bg-canvas: #F5F5F7;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #ECECF0;
-  --bg-translucent: rgba(255, 255, 255, 0.80);
-  --border-hairline: rgba(0, 0, 0, 0.08);
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #EAEAEF;
+  --bg-translucent: rgba(255, 255, 255, 0.78);
+  --border-hairline: rgba(0, 0, 0, 0.075);
+  --border-strong: rgba(0, 0, 0, 0.14);
   --text-primary: #1D1D1F;
   --text-secondary: #6E6E73;
   --accent: #0071E3;
   --accent-hover: #0062C4;
   --accent-foreground: #FFFFFF;
-  --status-positive: #16A34A;
+  --status-positive: #15803D;
   --status-positive-bg: #ECFDF5;
-  --status-warning: #D97706;
+  --status-warning: #B45309;
   --status-warning-bg: #FFFBEB;
   --status-danger: #DC2626;
   --status-danger-bg: #FEF2F2;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 2px rgba(0, 0, 0, 0.03),
+    0 6px 16px -4px rgba(0, 0, 0, 0.045);
+  --shadow-card-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 4px rgba(0, 0, 0, 0.04),
+    0 14px 28px -6px rgba(0, 0, 0, 0.08);
+  --hero-glow: radial-gradient(65% 50% at 50% 0%, rgba(0, 113, 227, 0.07) 0%, transparent 100%);
 }
 
 .dark {
-  --bg-canvas: #0A0A0A;
-  --bg-surface: #1C1C1E;
-  --bg-subtle: #2C2C2E;
-  --bg-translucent: rgba(28, 28, 30, 0.80);
-  --border-hairline: rgba(255, 255, 255, 0.10);
+  --bg-canvas: #09090B;
+  --bg-surface: #141416;
+  --bg-elevated: #1C1C1F;
+  --bg-subtle: #242429;
+  --bg-translucent: rgba(20, 20, 22, 0.80);
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
   --text-primary: #F5F5F7;
-  --text-secondary: #A1A1A6;
+  --text-secondary: #A1A1AA;
   --accent: #0A84FF;
-  --accent-hover: #409CFF;
+  --accent-hover: #3B9EFF;
   --accent-foreground: #FFFFFF;
   --status-positive: #30D158;
   --status-positive-bg: rgba(48, 209, 88, 0.12);
@@ -37,7 +49,15 @@
   --status-warning-bg: rgba(255, 159, 10, 0.12);
   --status-danger: #FF453A;
   --status-danger-bg: rgba(255, 69, 58, 0.12);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 10px 24px -6px rgba(0, 0, 0, 0.42);
+  --shadow-card-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 4px 10px rgba(0, 0, 0, 0.5),
+    0 18px 36px -8px rgba(0, 0, 0, 0.6);
+  --hero-glow: radial-gradient(65% 50% at 50% 0%, rgba(10, 132, 255, 0.11) 0%, transparent 100%);
 }
 
 @theme inline {
@@ -49,11 +69,14 @@
   --color-muted: var(--text-secondary);
   --color-accent: var(--accent);
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
 body {
   background-color: var(--bg-canvas);
+  background-image: var(--hero-glow);
+  background-attachment: fixed;
   color: var(--text-primary);
   font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -62,6 +85,38 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.card-interactive {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--border-strong);
+}
+
+@keyframes veloShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-subtle) 25%,
+    var(--border-hairline) 50%,
+    var(--bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: veloShimmer 1.5s infinite linear;
 }
 
 @media (prefers-reduced-motion: reduce) {
