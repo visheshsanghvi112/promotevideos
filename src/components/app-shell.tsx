@@ -1,0 +1,279 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  Bell,
+  Briefcase,
+  Compass,
+  FolderKanban,
+  Home,
+  Menu,
+  Moon,
+  Plus,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Trophy,
+  Wallet,
+  X,
+  LogOut,
+} from "lucide-react";
+import { toast } from "sonner";
+import type { ViewerSession } from "@/lib/data-service";
+import { formatMoney } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
+import { useTheme } from "./theme-provider";
+import { Button, cn } from "./ui/button";
+import { Badge } from "./ui/card";
+
+export function AppShell({
+  session,
+  children,
+}: {
+  session: ViewerSession;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [switchingRole, setSwitchingRole] = useState(false);
+
+  const activeRole = session.user?.role ?? "creator";
+
+  const navItems = [
+    { href: "/", label: "Home", icon: Home, show: true },
+    { href: "/campaigns", label: "Marketplace", icon: Compass, show: true },
+    { href: "/my-campaigns", label: "My Campaigns", icon: FolderKanban, show: activeRole === "creator" || !session.user },
+    { href: "/wallet", label: "Wallet", icon: Wallet, show: activeRole === "creator" || !session.user },
+    { href: "/leaderboard", label: "Leaderboard", icon: Trophy, show: true },
+    { href: "/brand", label: "Brand Studio", icon: Briefcase, show: activeRole === "brand" || Boolean(session.user) },
+    { href: "/admin", label: "Admin Ops", icon: ShieldCheck, show: activeRole === "admin" || Boolean(session.user) },
+    { href: "/settings", label: "Settings", icon: Settings, show: Boolean(session.user) },
+  ].filter((item) => item.show);
+
+  async function handleRoleSwitch(role: "creator" | "brand" | "admin") {
+    if (!session.user) {
+      router.push("/auth");
+      return;
+    }
+    setSwitchingRole(true);
+    try {
+      const res = await fetch("/api/auth/role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      });
+      if (!res.ok) throw new Error("Failed to switch workspace");
+      toast.success(`Switched to ${role} workspace`);
+      router.refresh();
+      if (role === "brand") router.push("/brand");
+      else if (role === "admin") router.push("/admin");
+      else router.push("/");
+    } catch {
+      toast.error("Could not switch workspace");
+    } finally {
+      setSwitchingRole(false);
+    }
+  }
+
+  async function handleSignOut() {
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      toast.success("Signed out");
+      router.push("/");
+      router.refresh();
+    } catch {
+      toast.error("Sign out failed");
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Translucent Sticky Header */}
+      <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-translucent)] backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:hidden"
+              aria-label="Toggle navigation"
+            >
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+            <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
+                V
+              </span>
+              <span className="text-base">Velo</span>
+            </Link>
+            <Badge tone="neutral" className="hidden sm:inline-flex">
+              Free-Tier Prototype
+            </Badge>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {session.user && (
+              <div className="hidden items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:flex">
+                {(["creator", "brand", "admin"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    disabled={switchingRole}
+                    onClick={() => handleRoleSwitch(r)}
+                    className={cn(
+                      "rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer",
+                      activeRole === r
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    )}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              aria-label="Toggle color theme"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {session.user ? (
+              <>
+                <Link
+                  href="/wallet"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold tabular-nums hover:bg-[var(--bg-subtle)]"
+                >
+                  <Wallet className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  {formatMoney(session.wallet.availableMinor, "INR")}
+                </Link>
+                <Link
+                  href="/settings"
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  aria-label="Notifications & settings"
+                >
+                  <Bell className="h-4 w-4" />
+                  {session.unreadNotifications > 0 && (
+                    <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--accent)]" />
+                  )}
+                </Link>
+                <Link href="/brand/new" className="hidden sm:inline-flex">
+                  <Button size="sm" variant="primary">
+                    <Plus className="h-3.5 w-3.5" />
+                    Launch Campaign
+                  </Button>
+                </Link>
+                <Button size="sm" variant="ghost" onClick={handleSignOut} aria-label="Sign out">
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link href="/auth">
+                  <Button size="sm" variant="outline">
+                    Sign in
+                  </Button>
+                </Link>
+                <Link href="/auth?tab=register">
+                  <Button size="sm" variant="primary">
+                    Get started
+                  </Button>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Preview Mode Banner if Supabase isn't configured yet */}
+      {session.mode === "preview" && (
+        <div className="border-b border-[var(--border-hairline)] bg-[var(--status-warning-bg)] px-4 py-2 text-xs text-[var(--status-warning)]">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Preview Mode:</strong> Add your free Supabase URL &amp; anon/service keys in{" "}
+              <code className="rounded bg-black/5 px-1 py-0.5 dark:bg-white/10">.env.local</code> to persist accounts, campaigns, and Razorpay Test payments.
+            </span>
+            <Link href="/setup" className="font-semibold underline">
+              View 3-step setup guide
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6 sm:px-6">
+        {/* Desktop Sidebar */}
+        <aside className="hidden w-56 shrink-0 lg:block">
+          <nav className="sticky top-20 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                    active
+                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs border border-[var(--border-hairline)]"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  )}
+                >
+                  <Icon className={cn("h-4 w-4", active && "text-[var(--accent)]")} />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileOpen && (
+          <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileOpen(false)}>
+            <div
+              className="h-full w-64 bg-[var(--bg-surface)] p-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <span className="font-semibold">Navigation</span>
+                <button type="button" onClick={() => setMobileOpen(false)}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <nav className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      <Icon className="h-4 w-4 text-[var(--accent)]" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          </div>
+        )}
+
+        {/* Main Content */}
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+    </div>
+  );
+}

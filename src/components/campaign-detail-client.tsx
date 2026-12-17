@@ -1,0 +1,496 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ArrowLeft, CheckCircle2, Eye, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
+import type { CampaignDTO } from "@/lib/demo-data";
+import { formatCompactNumber, formatMoney } from "@/lib/format";
+import { Button, cn } from "./ui/button";
+import { Badge, Card } from "./ui/card";
+
+export function CampaignDetailClient({
+  campaign,
+  isLoggedIn,
+  isPreviewMode,
+  hasJoined,
+  connectedAccounts,
+  mySubmissions,
+  leaderboard,
+}: {
+  campaign: CampaignDTO;
+  isLoggedIn: boolean;
+  isPreviewMode: boolean;
+  hasJoined: boolean;
+  connectedAccounts: { id: string; platform: string; handle: string; followers_count: number; status: string }[];
+  mySubmissions: {
+    id: string;
+    platform: string;
+    post_url: string;
+    status: string;
+    current_views: number;
+    accrued_minor: number;
+    rejection_reason: string | null;
+  }[];
+  leaderboard: { username: string; views: number; earnedMinor: number; posts: number }[];
+}) {
+  const router = useRouter();
+  const [tab, setTab] = useState<"overview" | "rules" | "leaderboard">("overview");
+  const [joining, setJoining] = useState(false);
+
+  // Submission form state
+  const matchingAccounts = connectedAccounts.filter((a) =>
+    campaign.platforms.includes(a.platform as CampaignDTO["platforms"][number])
+  );
+  const [selectedAccountId, setSelectedAccountId] = useState(matchingAccounts[0]?.id ?? "");
+  const [postUrl, setPostUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [disclosure, setDisclosure] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const spentPct =
+    campaign.fundedPoolMinor > 0
+      ? Math.min(100, Math.round((campaign.accruedMinor / campaign.fundedPoolMinor) * 100))
+      : 0;
+
+  async function handleJoin() {
+    if (isPreviewMode) {
+      toast.info("Connect Supabase in .env.local to join campaigns live.");
+      return;
+    }
+    if (!isLoggedIn) {
+      router.push("/auth");
+      return;
+    }
+    setJoining(true);
+    try {
+      const res = await fetch(`/api/campaigns/${campaign.id}/join`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Unable to join campaign");
+        return;
+      }
+      toast.success("Joined campaign. You can now submit clips.");
+      router.refresh();
+    } catch {
+      toast.error("Failed to join campaign");
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  async function handleSubmitClip(e: React.FormEvent) {
+    e.preventDefault();
+    const account = connectedAccounts.find((a) => a.id === selectedAccountId);
+    if (!account) {
+      toast.error("Select a verified connected social page first.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignId: campaign.id,
+          socialAccountId: account.id,
+          platform: account.platform,
+          postUrl,
+          title: title || undefined,
+          disclosureConfirmed: disclosure,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Submission failed");
+        return;
+      }
+      toast.success("Clip submitted for brand review.");
+      setPostUrl("");
+      setTitle("");
+      setDisclosure(false);
+      router.refresh();
+    } catch {
+      toast.error("Submission error");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <Link
+        href="/campaigns"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to marketplace
+      </Link>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Main Column */}
+        <div className="space-y-6 lg:col-span-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="positive">{campaign.status.replace("_", " ")}</Badge>
+              {campaign.niches.map((n) => (
+                <Badge key={n} tone="neutral">
+                  {n}
+                </Badge>
+              ))}
+            </div>
+            <h1 className="mt-3 text-2xl font-semibold tracking-tight">{campaign.title}</h1>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Sponsored by <span className="font-medium text-[var(--text-primary)]">{campaign.brandName}</span>
+            </p>
+          </div>
+
+          {/* Segmented Tabs */}
+          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
+            {(["overview", "rules", "leaderboard"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className={cn(
+                  "rounded-lg px-4 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer",
+                  tab === t
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                {t === "rules" ? "Rules & Eligibility" : t}
+              </button>
+            ))}
+          </div>
+
+          {tab === "overview" && (
+            <div className="space-y-5">
+              <Card className="p-6">
+                <h2 className="text-base font-semibold">Campaign Brief</h2>
+                <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {campaign.description}
+                </p>
+
+                <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-4">
+                  <div>
+                    <span className="text-xs text-[var(--text-secondary)]">Submissions</span>
+                    <p className="mt-0.5 text-lg font-semibold tabular-nums">{campaign.submissionsCount}</p>
+                  </div>
+                  <div>
+                    <span className="text-xs text-[var(--text-secondary)]">Approved</span>
+                    <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--status-positive)]">
+                      {campaign.approvedCount}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-xs text-[var(--text-secondary)]">Total views</span>
+                    <p className="mt-0.5 text-lg font-semibold tabular-nums">
+                      {formatCompactNumber(campaign.totalViews)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-xs text-[var(--text-secondary)]">Payable views</span>
+                    <p className="mt-0.5 text-lg font-semibold tabular-nums">
+                      {formatCompactNumber(campaign.payableViews)}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Post-Join Submission Form */}
+              {hasJoined && (
+                <Card className="p-6">
+                  <h2 className="text-base font-semibold">Submit Content</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Paste your published post link. Duplicate URLs across the campaign are blocked automatically.
+                  </p>
+
+                  {matchingAccounts.length === 0 ? (
+                    <div className="mt-4 rounded-xl bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
+                      Connect a verified {campaign.platforms.join(" or ")} account in{" "}
+                      <Link href="/settings" className="underline font-semibold">Settings</Link> before submitting.
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmitClip} className="mt-4 space-y-4">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                          Connected Social Page
+                        </label>
+                        <select
+                          value={selectedAccountId}
+                          onChange={(e) => setSelectedAccountId(e.target.value)}
+                          className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
+                        >
+                          {matchingAccounts.map((acc) => (
+                            <option key={acc.id} value={acc.id}>
+                              {acc.platform.toUpperCase()} — {acc.handle} ({formatCompactNumber(acc.followers_count)} followers)
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                          Published Post / Video URL
+                        </label>
+                        <input
+                          type="url"
+                          required
+                          value={postUrl}
+                          onChange={(e) => setPostUrl(e.target.value)}
+                          placeholder="https://www.youtube.com/shorts/..."
+                          className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                          Clip Title (optional)
+                        </label>
+                        <input
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder="Hook #1 — 30s explainer"
+                          className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                        />
+                      </div>
+
+                      <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={disclosure}
+                          onChange={(e) => setDisclosure(e.target.checked)}
+                          className="mt-0.5 rounded"
+                        />
+                        <span>
+                          I confirm this clip is original to my linked page, follows campaign tags ({campaign.requiredTags.join(", ") || "none"}), and includes required sponsorship disclosure.
+                        </span>
+                      </label>
+
+                      <Button type="submit" disabled={submitting}>
+                        {submitting ? "Submitting..." : "Submit for brand review"}
+                      </Button>
+                    </form>
+                  )}
+                </Card>
+              )}
+
+              {mySubmissions.length > 0 && (
+                <Card className="p-6">
+                  <h2 className="mb-3 text-base font-semibold">Your Submissions</h2>
+                  <div className="divide-y divide-[var(--border-hairline)]">
+                    {mySubmissions.map((s) => (
+                      <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                        <div>
+                          <a
+                            href={s.post_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-[var(--accent)] hover:underline"
+                          >
+                            {s.post_url}
+                          </a>
+                          {s.rejection_reason && (
+                            <p className="mt-0.5 text-xs text-[var(--status-danger)]">
+                              Reason: {s.rejection_reason}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 tabular-nums">
+                          <span className="text-xs text-[var(--text-secondary)]">
+                            {formatCompactNumber(s.current_views)} views
+                          </span>
+                          <span className="font-semibold">
+                            {formatMoney(s.accrued_minor, campaign.currency)}
+                          </span>
+                          <Badge
+                            tone={
+                              s.status === "approved" || s.status === "tracking"
+                                ? "positive"
+                                : s.status === "denied"
+                                ? "danger"
+                                : "warning"
+                            }
+                          >
+                            {s.status.replace("_", " ")}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </div>
+          )}
+
+          {tab === "rules" && (
+            <Card className="space-y-5 p-6">
+              <div>
+                <h2 className="text-base font-semibold">Pre-Join Eligibility &amp; Caps (Transparent)</h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Unlike opaque marketplaces, every rule, cap, and minimum view floor is visible before you join.
+                </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl bg-[var(--bg-canvas)] p-3 text-xs">
+                    <span className="text-[var(--text-secondary)]">Accepted Platforms</span>
+                    <p className="mt-1 font-semibold capitalize">{campaign.platforms.join(", ")}</p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--bg-canvas)] p-3 text-xs">
+                    <span className="text-[var(--text-secondary)]">Minimum Followers</span>
+                    <p className="mt-1 font-semibold tabular-nums">{campaign.minFollowers.toLocaleString()} followers</p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--bg-canvas)] p-3 text-xs">
+                    <span className="text-[var(--text-secondary)]">Minimum Eligible Views</span>
+                    <p className="mt-1 font-semibold tabular-nums">{campaign.minViews.toLocaleString()} views / clip</p>
+                  </div>
+                  <div className="rounded-xl bg-[var(--bg-canvas)] p-3 text-xs">
+                    <span className="text-[var(--text-secondary)]">Max Payout Caps</span>
+                    <p className="mt-1 font-semibold tabular-nums">
+                      {formatMoney(campaign.maxPerSubmissionMinor, campaign.currency)} / clip ·{" "}
+                      {formatMoney(campaign.maxPerCreatorMinor, campaign.currency)} / creator
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-[var(--border-hairline)] pt-4">
+                <h3 className="text-sm font-semibold">Content Guidelines</h3>
+                <pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {campaign.rulesMarkdown}
+                </pre>
+                {campaign.requiredTags.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {campaign.requiredTags.map((tag) => (
+                      <Badge key={tag} tone="accent">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {!hasJoined && (
+                <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-secondary)]">
+                  <Lock className="h-4 w-4 text-[var(--accent)]" />
+                  Join the campaign to unlock direct brand media packs and submit content.
+                </div>
+              )}
+            </Card>
+          )}
+
+          {tab === "leaderboard" && (
+            <Card className="p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-base font-semibold">Campaign Leaderboard</h2>
+                <Trophy className="h-4 w-4 text-[var(--accent)]" />
+              </div>
+              {leaderboard.length === 0 ? (
+                <p className="text-sm text-[var(--text-secondary)]">
+                  No approved submissions tracked on this campaign yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[var(--border-hairline)] text-sm">
+                  {leaderboard.map((row, idx) => (
+                    <div key={`${row.username}-${idx}`} className="flex items-center justify-between py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="w-6 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                          #{idx + 1}
+                        </span>
+                        <span className="font-medium">{row.username}</span>
+                        <Badge tone="neutral">{row.posts} clips</Badge>
+                      </div>
+                      <div className="flex items-center gap-4 tabular-nums">
+                        <span className="text-xs text-[var(--text-secondary)]">
+                          {formatCompactNumber(row.views)} views
+                        </span>
+                        <span className="font-semibold text-[var(--status-positive)]">
+                          {formatMoney(row.earnedMinor, campaign.currency)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
+
+        {/* Right Sticky Summary Rail */}
+        <div className="space-y-4">
+          <Card className="sticky top-20 space-y-5 p-6">
+            <div>
+              <span className="text-xs text-[var(--text-secondary)]">Reward Rate</span>
+              <p className="mt-1 text-2xl font-semibold tabular-nums">
+                {campaign.rewardModel === "fixed"
+                  ? formatMoney(campaign.fixedRewardMinor, campaign.currency)
+                  : `${formatMoney(campaign.cpmMinor, campaign.currency)} / 1k views`}
+              </p>
+              {campaign.rewardModel === "hybrid" && (
+                <p className="text-xs font-medium text-[var(--status-positive)]">
+                  + {formatMoney(campaign.fixedRewardMinor, campaign.currency)} fixed per approved post
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+              <div className="flex justify-between text-xs">
+                <span className="text-[var(--text-secondary)]">Remaining escrow</span>
+                <span className="font-semibold tabular-nums">
+                  {formatMoney(campaign.remainingPoolMinor, campaign.currency)}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${spentPct}%` }} />
+              </div>
+              <div className="flex justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                <span>{formatMoney(campaign.accruedMinor, campaign.currency)} accrued</span>
+                <span>{formatMoney(campaign.fundedPoolMinor, campaign.currency)} pool</span>
+              </div>
+            </div>
+
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <Eye className="h-3.5 w-3.5" /> Minimum views
+                </span>
+                <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {campaign.minViews.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" /> Min followers
+                </span>
+                <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {campaign.minFollowers.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Creator cap
+                </span>
+                <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {formatMoney(campaign.maxPerCreatorMinor, campaign.currency)}
+                </span>
+              </div>
+            </div>
+
+            {hasJoined ? (
+              <div className="flex items-center justify-center gap-2 rounded-xl bg-[var(--status-positive-bg)] py-2.5 text-xs font-semibold text-[var(--status-positive)]">
+                <CheckCircle2 className="h-4 w-4" />
+                Joined — Submit clip on Overview
+              </div>
+            ) : (
+              <Button size="lg" className="w-full" onClick={handleJoin} disabled={joining}>
+                {joining ? "Joining..." : isLoggedIn ? "Join Campaign" : "Sign in to Join"}
+              </Button>
+            )}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

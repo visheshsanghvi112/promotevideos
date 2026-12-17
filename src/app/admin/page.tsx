@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { AppShell } from "@/components/app-shell";
+import { AdminOpsClient } from "@/components/admin-ops-client";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { getViewerSession } from "@/lib/data-service";
+import { createAdminSupabase } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminPage() {
+  const session = await getViewerSession();
+
+  if (!session.user || session.mode !== "live") {
+    return (
+      <AppShell session={session}>
+        <Card className="p-8 text-center">
+          <p className="text-sm font-medium">Sign in and switch to the Admin workspace to inspect ledger reconciliation.</p>
+          <Link href="/auth" className="mt-4 inline-block">
+            <Button>Sign in</Button>
+          </Link>
+        </Card>
+      </AppShell>
+    );
+  }
+
+  const admin = createAdminSupabase();
+  let reconciliation = { totalDebitsMinor: 0, totalCreditsMinor: 0, balanced: true, entryCount: 0 };
+  let withdrawals: {
+    id: string;
+    amount_minor: number;
+    rail: string;
+    destination_masked: string;
+    status: string;
+    username: string;
+  }[] = [];
+  let pendingBalances: { userId: string; username: string; balanceMinor: number }[] = [];
+
+  if (admin) {
+    const [{ data: entries }, { data: wds }, { data: pends }] = await Promise.all([
+      admin.from("ledger_entries").select("direction, amount_minor"),
+      admin
+        .from("withdrawal_requests")
+        .select("id, amount_minor, rail, destination_masked, status, profiles(username)")
+        .order("created_at", { ascending: false })
+        .limit(30),
+      admin
+        .from("wallet_accounts")
+        .select("owner_id, balance_minor, profiles:owner_id(username)")
+        .eq("owner_type", "user")
+        .eq("bucket", "pending")
+        .gt("balance_minor", 0),
+    ]);
+
+    let debits = 0;
+    let credits = 0;
+    for (const e of entries ?? []) {
+      if (e.direction === "debit") debits += Number(e.amount_minor);
+      else credits += Number(e.amount_minor);
+    }
+    reconciliation = {
+      totalDebitsMinor: debits,
+      totalCreditsMinor: credits,
+      balanced: debits === credits,
+      entryCount: (entries ?? []).length,
+    };
+
+    withdrawals = (wds ?? []).map((w) => {
+      const prof = Array.isArray(w.profiles) ? w.profiles[0] : w.profiles;
+      return {
+        id: w.id,
+        amount_minor: Number(w.amount_minor ?? 0),
+        rail: w.rail,
+        destination_masked: w.destination_masked,
+        status: w.status,
+        username: prof?.username ?? "creator",
+      };
+    });
+
+    pendingBalances = (pends ?? []).map((p) => {
+      const prof = Array.isArray(p.profiles) ? p.profiles[0] : p.profiles;
+      return {
+        userId: p.owner_id,
+        username: prof?.username ?? "creator",
+        balanceMinor: Number(p.balance_minor ?? 0),
+      };
+    });
+  }
+
+  return (
+    <AppShell session={session}>
+      <AdminOpsClient
+        isAdminRole={session.user.role === "admin"}
+        reconciliation={reconciliation}
+        withdrawals={withdrawals}
+        pendingBalances={pendingBalances}
+      />
+    </AppShell>
+  );
+}
