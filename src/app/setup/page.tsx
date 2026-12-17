@@ -1,12 +1,28 @@
 import { CheckCircle2, XCircle } from "lucide-react";
+import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { SeedButton } from "@/components/seed-button";
 import { Badge, Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { getViewerSession } from "@/lib/data-service";
+import { createAdminSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
   const session = await getViewerSession();
+  const admin = createAdminSupabase();
+  let campaignsCount = 0;
+  let storageReady = false;
+  if (admin) {
+    const [{ count }, { data: buckets }] = await Promise.all([
+      admin.from("campaigns").select("id", { count: "exact", head: true }),
+      admin.storage.listBuckets(),
+    ]);
+    campaignsCount = count ?? 0;
+    storageReady = Boolean(buckets?.some((b) => b.id === "velo-media"));
+  }
+
   const items = [
     {
       name: "Supabase Project URL & Anon Key",
@@ -14,19 +30,29 @@ export default async function SetupPage() {
       detail: "Free Tier PostgreSQL, Auth, and Storage (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)",
     },
     {
-      name: "Supabase Service Role Key",
-      ok: session.envStatus.supabaseAdmin,
-      detail: "Server-only ACID ledger RPC execution (SUPABASE_SERVICE_ROLE_KEY)",
+      name: "Supabase Service Role Key & Storage (velo-media)",
+      ok: session.envStatus.supabaseAdmin && storageReady,
+      detail: "Server-only ACID ledger RPCs + brand/creator Insights proof uploads",
     },
     {
       name: "Razorpay Test API Keys",
       ok: session.envStatus.razorpayTest,
-      detail: "Test Mode campaign escrow checkout (NEXT_PUBLIC_RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)",
+      detail: "Test Mode campaign escrow checkout & HMAC verification (NEXT_PUBLIC_RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)",
     },
     {
-      name: "YouTube Data API v3 Key (Optional)",
+      name: "Razorpay Webhook Verification Secret",
+      ok: session.envStatus.razorpayWebhook,
+      detail: "Idempotent webhook replay check on /api/webhooks/razorpay (RAZORPAY_WEBHOOK_SECRET)",
+    },
+    {
+      name: "YouTube Data API v3 Key",
       ok: session.envStatus.youtubeApi,
-      detail: "Live public viewCount fetching (10,000 free units/day; falls back to test growth sync if unset)",
+      detail: "Live public viewCount fetching (10,000 free units/day)",
+    },
+    {
+      name: "Scheduled View Sync & Instagram Proof Flow",
+      ok: session.envStatus.cronSecret,
+      detail: "Vercel daily cron + Brand/Admin Insights Proof verification queue",
     },
   ];
 
@@ -63,20 +89,39 @@ export default async function SetupPage() {
         </Card>
 
         <Card className="space-y-3 p-5 text-sm">
-          <h2 className="font-semibold">3-Step Connection Checklist</h2>
-          <ol className="list-decimal space-y-2 pl-5 text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">Marketplace Database Status</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {campaignsCount} active/seeded campaign(s) currently in PostgreSQL ·{" "}
+                <Link href="/api/health" className="text-[var(--accent)] hover:underline">
+                  Inspect /api/health JSON
+                </Link>
+              </p>
+            </div>
+            {session.user ? (
+              campaignsCount === 0 ? (
+                <SeedButton />
+              ) : (
+                <Link href="/campaigns">
+                  <Button size="sm" variant="outline">Browse Campaigns</Button>
+                </Link>
+              )
+            ) : (
+              <Link href="/auth">
+                <Button size="sm">Sign in to Seed / Launch</Button>
+              </Link>
+            )}
+          </div>
+          <ol className="list-decimal space-y-2 border-t border-[var(--border-hairline)] pt-3 pl-5 text-xs text-[var(--text-secondary)]">
             <li>
-              Create a free Supabase project at <code className="text-[var(--text-primary)]">supabase.com</code> and run{" "}
-              <code className="text-[var(--text-primary)]">supabase/migrations/001_initial_schema.sql</code> followed by{" "}
-              <code className="text-[var(--text-primary)]">002_acid_ledger_functions.sql</code> in the SQL Editor.
+              Sign in via Email/Password or Magic Link at <code className="text-[var(--text-primary)]">/auth</code> (enable Google provider in Supabase Dashboard anytime).
             </li>
             <li>
-              Switch <code className="text-[var(--text-primary)]">dashboard.razorpay.com</code> to <strong>Test Mode</strong> and generate your{" "}
-              <code className="text-[var(--text-primary)]">rzp_test_...</code> Key ID and Secret.
+              Create or seed campaigns, fund escrow with Razorpay Test Mode, and submit YouTube Shorts or Instagram Reels with Insights Proof.
             </li>
             <li>
-              Copy <code className="text-[var(--text-primary)]">.env.example</code> to{" "}
-              <code className="text-[var(--text-primary)]">.env.local</code>, paste the keys, and restart <code className="text-[var(--text-primary)]">npm run dev</code>.
+              When deploying to Vercel, copy these environment variables + register <code className="text-[var(--text-primary)]">RAZORPAY_WEBHOOK_SECRET</code> in Razorpay Dashboard Webhooks.
             </li>
           </ol>
         </Card>

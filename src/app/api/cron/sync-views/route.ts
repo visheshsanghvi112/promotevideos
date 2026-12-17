@@ -24,7 +24,7 @@ async function fetchYouTubeStats(videoIds: string[]): Promise<Map<string, { view
   return map;
 }
 
-export async function POST(req: Request) {
+async function handleSync(req: Request, bodyOverride?: { submissionId?: string; simulateViews?: number }) {
   const supabase = await createServerSupabase();
   const admin = createAdminSupabase();
   if (!supabase || !admin) {
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const body = await req.json().catch(() => ({}));
+  const body = bodyOverride ?? (await req.json().catch(() => ({})));
   const submissionIdFilter = typeof body?.submissionId === "string" ? body.submissionId : null;
   const simulateIncrement = typeof body?.simulateViews === "number" ? body.simulateViews : null;
 
@@ -123,4 +123,12 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ ok: true, synced: results.length, results });
+}
+
+export async function GET(req: Request) {
+  return handleSync(req, {});
+}
+
+export async function POST(req: Request) {
+  return handleSync(req);
 }

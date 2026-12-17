@@ -24,11 +24,18 @@ export function isRazorpayConfigured(): boolean {
   );
 }
 
+export function isRazorpayWebhookConfigured(): boolean {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  return Boolean(secret && !secret.includes("your_"));
+}
+
 export function getPublicEnvStatus() {
   return {
     supabase: isSupabaseConfigured(),
     supabaseAdmin: isSupabaseAdminConfigured(),
     razorpayTest: isRazorpayConfigured(),
+    razorpayWebhook: isRazorpayWebhookConfigured(),
     youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
+    cronSecret: Boolean(process.env.CRON_SECRET),
   };
 }

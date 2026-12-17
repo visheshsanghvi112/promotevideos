@@ -13,13 +13,20 @@ import { Card } from "@/components/ui/card";
 function AuthFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab = searchParams.get("tab") === "register" ? "register" : "login";
+  const initialTab =
+    searchParams.get("tab") === "register"
+      ? "register"
+      : searchParams.get("tab") === "magic"
+      ? "magic"
+      : "login";
+  const callbackError = searchParams.get("error");
 
-  const [tab, setTab] = useState<"login" | "register">(initialTab);
+  const [tab, setTab] = useState<"login" | "register" | "magic">(initialTab);
   const [role, setRole] = useState<"creator" | "brand">("creator");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [magicSent, setMagicSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const configured = isSupabaseConfigured();
@@ -34,7 +41,17 @@ function AuthFormInner() {
     setLoading(true);
     try {
       const supabase = createClient();
-      if (tab === "login") {
+      if (tab === "magic") {
+        const { error } = await supabase.auth.signInWithOtp({
+          email: email.trim(),
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+          },
+        });
+        if (error) throw error;
+        setMagicSent(true);
+        toast.success("Magic link sent — check your inbox.");
+      } else if (tab === "login") {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
@@ -83,7 +100,15 @@ function AuthFormInner() {
         redirectTo: `${window.location.origin}/auth/callback`,
       },
     });
-    if (error) toast.error(error.message);
+    if (error) {
+      if (error.message.toLowerCase().includes("provider is not enabled")) {
+        toast.error(
+          "Google OAuth isn't enabled in Supabase Dashboard yet — use Email/Password or Magic Link."
+        );
+      } else {
+        toast.error(error.message);
+      }
+    }
   }
 
   return (
@@ -97,11 +122,14 @@ function AuthFormInner() {
             <span>Velo</span>
           </Link>
           <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
-            {(["login", "register"] as const).map((t) => (
+            {(["login", "register", "magic"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
-                onClick={() => setTab(t)}
+                onClick={() => {
+                  setTab(t);
+                  setMagicSent(false);
+                }}
                 className={cn(
                   "rounded-lg px-3 py-1 text-xs font-medium capitalize cursor-pointer",
                   tab === t
@@ -109,20 +137,38 @@ function AuthFormInner() {
                     : "text-[var(--text-secondary)]"
                 )}
               >
-                {t}
+                {t === "magic" ? "Magic link" : t}
               </button>
             ))}
           </div>
         </div>
 
         <h1 className="text-xl font-semibold tracking-tight">
-          {tab === "login" ? "Sign in to your workspace" : "Create your Velo account"}
+          {tab === "login"
+            ? "Sign in to your workspace"
+            : tab === "magic"
+            ? "Passwordless sign-in"
+            : "Create your Velo account"}
         </h1>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {tab === "login"
             ? "Access your Creator wallet, Brand campaigns, or Admin ledger."
+            : tab === "magic"
+            ? "We will email you a one-click sign-in link."
             : "Choose your starting role—you can switch workspaces anytime."}
         </p>
+
+        {callbackError && (
+          <div className="mt-4 rounded-xl bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]">
+            {callbackError}
+          </div>
+        )}
+
+        {magicSent && tab === "magic" && (
+          <div className="mt-4 rounded-xl bg-[var(--status-positive-bg)] p-3 text-xs text-[var(--status-positive)]">
+            Magic link sent to <strong>{email}</strong>. Click the link in your email to sign in.
+          </div>
+        )}
 
         {!configured && (
           <div className="mt-4 rounded-xl bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
@@ -203,26 +249,30 @@ function AuthFormInner() {
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-            />
-          </div>
+          {tab !== "magic" && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+          )}
 
           <Button type="submit" size="lg" className="w-full" disabled={loading}>
             {loading
               ? "Please wait..."
               : tab === "login"
               ? "Sign in"
+              : tab === "magic"
+              ? "Send magic link"
               : "Create account"}
           </Button>
         </form>
