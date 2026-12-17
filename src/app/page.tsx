@@ -327,21 +327,21 @@ export default async function HomePage() {
                 <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
                   Brands fund transparent escrow pools in two minutes via Razorpay Checkout and review clips in one inbox. Creators see exact rules, view floors, and caps upfront—then withdraw via UPI, IMPS, or USDC.
                 </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <Link href="/auth?tab=register">
-                    <Button size="lg" variant="primary">
+                    <Button size="md" variant="primary" className="h-10 px-4">
                       Start as Creator
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
                   <Link href="/brand/new">
-                    <Button size="lg" variant="outline">
-                      Launch Brand Campaign
+                    <Button size="md" variant="outline" className="h-10 px-4">
+                      Launch Campaign
                     </Button>
                   </Link>
                   <Link href="/campaigns">
-                    <Button size="lg" variant="ghost">
-                      Explore {campaigns.length} Live Pools
+                    <Button size="md" variant="ghost" className="h-10 px-3.5">
+                      Browse Pools ({campaigns.length})
                     </Button>
                   </Link>
                 </div>

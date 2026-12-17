@@ -257,10 +257,13 @@ function AuthFormInner() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label htmlFor="auth-username" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                   Username
                 </label>
                 <input
+                  id="auth-username"
+                  name="username"
+                  autoComplete="username"
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -273,11 +276,14 @@ function AuthFormInner() {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+            <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
               Email
             </label>
             <input
+              id="auth-email"
+              name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -288,11 +294,14 @@ function AuthFormInner() {
 
           {tab !== "magic" && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+              <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                 Password
               </label>
               <input
+                id="auth-password"
+                name="password"
                 type="password"
+                autoComplete={tab === "register" ? "new-password" : "current-password"}
                 required
                 minLength={6}
                 value={password}

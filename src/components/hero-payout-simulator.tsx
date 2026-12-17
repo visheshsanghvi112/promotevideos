@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Lock, ShieldCheck, TrendingUp } from "lucide-react";
+import { CheckCircle2, ShieldCheck, TrendingUp } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { PlatformBadge } from "./platform-badge";
 import { Badge, Card } from "./ui/card";
@@ -115,11 +115,8 @@ export function HeroPayoutSimulator() {
             </span>
           </div>
           <div className="flex items-center justify-end gap-1.5">
-            <Lock className="h-3 w-3 text-[var(--status-positive)]" />
-            <span>
-              <CheckCircle2 className="mr-0.5 inline h-3 w-3 text-[var(--status-positive)]" />
-              UPI / IMPS / USDC
-            </span>
+            <CheckCircle2 className="h-3.5 w-3.5 text-[var(--status-positive)]" />
+            <span>UPI / IMPS / USDC</span>
           </div>
         </div>
       </div>

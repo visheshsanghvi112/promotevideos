@@ -134,21 +134,27 @@ export function CampaignsExplorer({
       </div>
 
       <Card className="p-4">
-        <div className="grid gap-3 md:grid-cols-5">
-          <div className="relative md:col-span-2">
+        <div className="grid gap-3 md:grid-cols-12">
+          <div className="relative md:col-span-4">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-secondary)]" />
             <input
+              id="campaign-search"
+              name="q"
+              aria-label="Search campaigns"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search campaigns, brands, or topics..."
-              className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 text-sm outline-none focus:border-[var(--accent)]"
+              className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 text-sm outline-none focus:border-[var(--accent)]"
             />
           </div>
 
           <select
+            id="campaign-platform"
+            name="platform"
+            aria-label="Filter by platform"
             value={platform}
             onChange={(e) => setPlatform(e.target.value)}
-            className="h-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none"
+            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
           >
             <option value="all">All Platforms</option>
             <option value="youtube">YouTube Shorts</option>
@@ -158,9 +164,12 @@ export function CampaignsExplorer({
           </select>
 
           <select
+            id="campaign-reward"
+            name="rewardModel"
+            aria-label="Filter by payout model"
             value={rewardModel}
             onChange={(e) => setRewardModel(e.target.value as typeof rewardModel)}
-            className="h-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none"
+            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
           >
             <option value="all">All Payout Models</option>
             <option value="cpm">CPM Only</option>
@@ -168,31 +177,35 @@ export function CampaignsExplorer({
             <option value="hybrid">Hybrid (CPM + Fixed)</option>
           </select>
 
-          <div className="flex gap-2">
-            <select
-              value={niche}
-              onChange={(e) => setNiche(e.target.value)}
-              className="h-10 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none"
-            >
-              <option value="all">All Niches</option>
-              {allNiches.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
+          <select
+            id="campaign-niche"
+            name="niche"
+            aria-label="Filter by niche"
+            value={niche}
+            onChange={(e) => setNiche(e.target.value)}
+            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
+          >
+            <option value="all">All Niches</option>
+            {allNiches.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
 
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="h-10 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none"
-            >
-              <option value="newest">Newest</option>
-              <option value="cpm">Highest CPM</option>
-              <option value="remaining">Most Remaining</option>
-              <option value="pool">Highest Budget</option>
-            </select>
-          </div>
+          <select
+            id="campaign-sort"
+            name="sortBy"
+            aria-label="Sort campaigns"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
+          >
+            <option value="newest">Newest</option>
+            <option value="cpm">Highest CPM</option>
+            <option value="remaining">Most Remaining</option>
+            <option value="pool">Highest Budget</option>
+          </select>
         </div>
       </Card>
 
