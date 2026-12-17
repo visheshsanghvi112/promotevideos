@@ -10,6 +10,8 @@ const SubmitContentSchema = z.object({
   postUrl: z.string().url(),
   title: z.string().min(2).max(160).optional(),
   caption: z.string().max(1000).optional(),
+  proofScreenshotUrl: z.string().url().optional(),
+  reportedViews: z.number().int().min(0).max(500_000_000).optional(),
   disclosureConfirmed: z.literal(true),
 });
 
@@ -94,6 +96,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Selected social account platform does not match post URL." }, { status: 400 });
   }
 
+  const hasProof = Boolean(input.proofScreenshotUrl || (input.reportedViews ?? 0) > 0);
+  const verificationMethod =
+    input.platform === "youtube"
+      ? "youtube_api"
+      : input.proofScreenshotUrl
+      ? "manual_proof"
+      : "pending";
+
   const { data: submission, error } = await admin
     .from("content_submissions")
     .insert({
@@ -106,6 +116,10 @@ export async function POST(req: Request) {
       canonical_post_id: canonical.canonicalId,
       title: input.title ?? `${campaign.title} Clip`,
       caption: input.caption ?? "",
+      proof_screenshot_url: input.proofScreenshotUrl ?? null,
+      reported_views: input.reportedViews ?? 0,
+      proof_updated_at: hasProof ? new Date().toISOString() : null,
+      verification_method: verificationMethod,
       disclosure_confirmed: true,
       status: "pending_review",
     })

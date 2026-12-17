@@ -43,7 +43,7 @@ export default async function BrandCampaignManagePage({
       admin
         .from("content_submissions")
         .select(
-          "id, platform, post_url, title, status, current_views, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
+          "id, platform, post_url, title, status, current_views, reported_views, proof_screenshot_url, verification_method, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
         )
         .eq("campaign_id", id)
         .order("created_at", { ascending: false }),
@@ -90,6 +90,9 @@ export default async function BrandCampaignManagePage({
             title: s.title ?? "Clip submission",
             status: s.status,
             currentViews: Number(s.current_views ?? 0),
+            reportedViews: Number(s.reported_views ?? 0),
+            proofScreenshotUrl: s.proof_screenshot_url ?? null,
+            verificationMethod: s.verification_method ?? "pending",
             accruedMinor: Number(s.accrued_minor ?? 0),
             rejectionReason: s.rejection_reason,
             creatorUsername: prof?.username ?? "creator",

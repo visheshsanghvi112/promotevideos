@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
-import { formatMoney } from "@/lib/format";
+import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -13,6 +13,7 @@ export function AdminOpsClient({
   reconciliation,
   withdrawals,
   pendingBalances,
+  proofQueue,
   fraudFlags,
   auditLogs,
 }: {
@@ -36,6 +37,17 @@ export function AdminOpsClient({
     username: string;
     balanceMinor: number;
   }[];
+  proofQueue: {
+    id: string;
+    platform: string;
+    postUrl: string;
+    status: string;
+    currentViews: number;
+    reportedViews: number;
+    proofScreenshotUrl: string | null;
+    username: string;
+    campaignTitle: string;
+  }[];
   fraudFlags: {
     id: string;
     entity_type: string;
@@ -55,6 +67,31 @@ export function AdminOpsClient({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
+  const [verifiedInputs, setVerifiedInputs] = useState<Record<string, string>>({});
+
+  async function verifySubmissionViews(submissionId: string, fallbackViews: number) {
+    const raw = verifiedInputs[submissionId];
+    const verifiedViews = Math.max(0, Math.floor(Number(raw ?? fallbackViews) || 0));
+    setBusy(`verify_${submissionId}`);
+    try {
+      const res = await fetch(`/api/submissions/${submissionId}/verify-views`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verifiedViews, approveIfPending: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Verification failed");
+        return;
+      }
+      toast.success(`Verified ${verifiedViews.toLocaleString("en-US")} views and updated ledger.`);
+      router.refresh();
+    } catch {
+      toast.error("Verification failed");
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function runAction(payload: Record<string, unknown>, key: string, msg: string) {
     setBusy(key);
@@ -161,6 +198,85 @@ export function AdminOpsClient({
             </p>
           </div>
         </div>
+      </Card>
+
+      {/* Social Insights Proof Queue (Instagram / TikTok / LinkedIn) */}
+      <Card className="p-6">
+        <h2 className="mb-1 text-base font-semibold">
+          Social Insights Verification Queue ({proofQueue.length})
+        </h2>
+        <p className="mb-4 text-xs text-[var(--text-secondary)]">
+          Inspect Instagram, TikTok, and LinkedIn Insights screenshots and record verified views directly into the ACID ledger.
+        </p>
+        {proofQueue.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            No non-YouTube submissions waiting for view verification.
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {proofQueue.map((item) => (
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">@{item.username}</span>
+                    <Badge tone="neutral">{item.platform.toUpperCase()}</Badge>
+                    <span className="text-xs text-[var(--text-secondary)]">{item.campaignTitle}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <a
+                      href={item.postUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--accent)] hover:underline"
+                    >
+                      Open Post
+                    </a>
+                    {item.proofScreenshotUrl ? (
+                      <a
+                        href={item.proofScreenshotUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Insights Screenshot ({formatCompactNumber(item.reportedViews)} reported)
+                      </a>
+                    ) : (
+                      <span className="text-[var(--text-secondary)]">
+                        No screenshot yet · {formatCompactNumber(item.reportedViews)} reported
+                      </span>
+                    )}
+                    <span className="text-[var(--text-secondary)] tabular-nums">
+                      Currently verified: {formatCompactNumber(item.currentViews)}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    value={verifiedInputs[item.id] ?? String(item.reportedViews || item.currentViews)}
+                    onChange={(e) =>
+                      setVerifiedInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
+                    }
+                    aria-label="Verified views"
+                    className="h-8 w-28 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs tabular-nums"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={!isAdminRole || busy === `verify_${item.id}`}
+                    onClick={() =>
+                      verifySubmissionViews(item.id, item.reportedViews || item.currentViews)
+                    }
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {item.status === "pending_review" ? "Approve & Verify" : "Verify Views"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       {/* Pending Holds Ready to Release */}

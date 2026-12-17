@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, FileText, Pause, Play, RefreshCw, RotateCcw, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, UserPlus, X } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { Button } from "./ui/button";
@@ -34,6 +34,9 @@ export function BrandModerationClient({
     title: string;
     status: string;
     currentViews: number;
+    reportedViews: number;
+    proofScreenshotUrl: string | null;
+    verificationMethod: string;
     accruedMinor: number;
     rejectionReason: string | null;
     creatorUsername: string;
@@ -49,6 +52,7 @@ export function BrandModerationClient({
 }) {
   const router = useRouter();
   const [denyReasons, setDenyReasons] = useState<Record<string, string>>({});
+  const [verifiedViewInputs, setVerifiedViewInputs] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fundingPoolInr, setFundingPoolInr] = useState("5000");
   const [inviteTarget, setInviteTarget] = useState("");
@@ -113,13 +117,13 @@ export function BrandModerationClient({
     }
   }
 
-  async function triggerSync(submissionId: string) {
+  async function triggerSync(submissionId: string, simulateViews?: number) {
     setBusyId(submissionId);
     try {
       const res = await fetch("/api/cron/sync-views", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ submissionId }),
+        body: JSON.stringify({ submissionId, ...(simulateViews !== undefined ? { simulateViews } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -130,6 +134,30 @@ export function BrandModerationClient({
       router.refresh();
     } catch {
       toast.error("Sync failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function verifyViews(submissionId: string, defaultViews: number) {
+    const raw = verifiedViewInputs[submissionId];
+    const verifiedViews = Math.max(0, Math.floor(Number(raw ?? defaultViews) || 0));
+    setBusyId(`verify_${submissionId}`);
+    try {
+      const res = await fetch(`/api/submissions/${submissionId}/verify-views`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verifiedViews, approveIfPending: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Verification failed");
+        return;
+      }
+      toast.success(`Verified ${verifiedViews.toLocaleString("en-US")} views and updated ledger.`);
+      router.refresh();
+    } catch {
+      toast.error("Verification failed");
     } finally {
       setBusyId(null);
     }
@@ -360,8 +388,24 @@ export function BrandModerationClient({
                     {s.postUrl}
                   </a>
                   <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                    {formatCompactNumber(s.currentViews)} views · {formatMoney(s.accruedMinor, "INR")} accrued
+                    {formatCompactNumber(s.currentViews)} verified views · {formatMoney(s.accruedMinor, "INR")} accrued
+                    {s.reportedViews > 0 && (
+                      <span className="ml-2 text-[var(--text-primary)]">
+                        · {formatCompactNumber(s.reportedViews)} creator-reported
+                      </span>
+                    )}
                   </p>
+                  {s.proofScreenshotUrl && (
+                    <a
+                      href={s.proofScreenshotUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)] hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Open Insights Screenshot Proof
+                    </a>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -395,15 +439,40 @@ export function BrandModerationClient({
                       </Button>
                     </>
                   )}
+                  {["pending_review", "approved", "tracking"].includes(s.status) && s.platform !== "youtube" && (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        value={verifiedViewInputs[s.id] ?? String(s.reportedViews || s.currentViews)}
+                        onChange={(e) =>
+                          setVerifiedViewInputs((prev) => ({ ...prev, [s.id]: e.target.value }))
+                        }
+                        aria-label="Verified views count"
+                        className="h-8 w-28 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs tabular-nums"
+                      />
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === `verify_${s.id}`}
+                        onClick={() => verifyViews(s.id, s.reportedViews || s.currentViews)}
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        {s.status === "pending_review" ? "Approve & Verify Views" : "Verify Views"}
+                      </Button>
+                    </div>
+                  )}
                   {(s.status === "approved" || s.status === "tracking") && (
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={busyId === s.id}
-                      onClick={() => triggerSync(s.id)}
+                      onClick={() =>
+                        s.platform === "youtube" ? triggerSync(s.id) : triggerSync(s.id, 2500)
+                      }
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      Sync Views (+2.5k test)
+                      {s.platform === "youtube" ? "Sync YouTube API" : "Simulate +2.5k"}
                     </Button>
                   )}
                 </div>

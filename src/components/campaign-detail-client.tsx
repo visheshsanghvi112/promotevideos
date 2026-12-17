@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { ArrowLeft, CheckCircle2, Download, Eye, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
 import type { CampaignDTO } from "@/lib/demo-data";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
+import { FileUploadField } from "./file-upload";
+import { SubmissionProofUpdater } from "./submission-proof-updater";
 import { Button, cn } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -30,6 +32,8 @@ export function CampaignDetailClient({
     post_url: string;
     status: string;
     current_views: number;
+    reported_views: number;
+    proof_screenshot_url: string | null;
     accrued_minor: number;
     rejection_reason: string | null;
   }[];
@@ -46,10 +50,15 @@ export function CampaignDetailClient({
   const [selectedAccountId, setSelectedAccountId] = useState(matchingAccounts[0]?.id ?? "");
   const [postUrl, setPostUrl] = useState("");
   const [title, setTitle] = useState("");
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [proofName, setProofName] = useState<string | undefined>(undefined);
+  const [reportedViews, setReportedViews] = useState("");
   const [disclosure, setDisclosure] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [appealingId, setAppealingId] = useState<string | null>(null);
   const [appealReasons, setAppealReasons] = useState<Record<string, string>>({});
+
+  const selectedAccount = matchingAccounts.find((a) => a.id === selectedAccountId);
 
   const spentPct =
     campaign.fundedPoolMinor > 0
@@ -100,6 +109,8 @@ export function CampaignDetailClient({
           platform: account.platform,
           postUrl,
           title: title || undefined,
+          proofScreenshotUrl: proofUrl ?? undefined,
+          reportedViews: reportedViews.trim() ? Math.max(0, Math.floor(Number(reportedViews) || 0)) : undefined,
           disclosureConfirmed: disclosure,
         }),
       });
@@ -111,6 +122,9 @@ export function CampaignDetailClient({
       toast.success("Clip submitted for brand review.");
       setPostUrl("");
       setTitle("");
+      setProofUrl(null);
+      setProofName(undefined);
+      setReportedViews("");
       setDisclosure(false);
       router.refresh();
     } catch {
@@ -286,6 +300,48 @@ export function CampaignDetailClient({
                         />
                       </div>
 
+                      {selectedAccount?.platform === "youtube" ? (
+                        <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-secondary)]">
+                          YouTube views sync automatically via <strong>YouTube Data API v3</strong> after approval.
+                        </div>
+                      ) : (
+                        <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold">
+                              Insights Screenshot Proof ({selectedAccount?.platform?.toUpperCase() ?? "Social"})
+                            </span>
+                            <span className="text-[11px] text-[var(--text-secondary)]">
+                              Upload now or update later as Reel views grow
+                            </span>
+                          </div>
+                          <FileUploadField
+                            label="Insights Screenshot (optional at submit)"
+                            hint="PNG/JPG/WebP"
+                            folder="proofs"
+                            accept="image/png,image/jpeg,image/webp"
+                            valueUrl={proofUrl}
+                            valueName={proofName}
+                            onUploaded={(url, name) => {
+                              setProofUrl(url);
+                              setProofName(name);
+                            }}
+                          />
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                              Current Views Shown in Insights (optional)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={reportedViews}
+                              onChange={(e) => setReportedViews(e.target.value)}
+                              placeholder="e.g. 12500"
+                              className="h-9 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
+                            />
+                          </div>
+                        </div>
+                      )}
+
                       <label className="flex items-start gap-2.5 text-xs text-[var(--text-secondary)] cursor-pointer">
                         <input
                           type="checkbox"
@@ -323,15 +379,15 @@ export function CampaignDetailClient({
                             >
                               {s.post_url}
                             </a>
-                            {s.rejection_reason && (
-                              <p className="mt-0.5 text-xs text-[var(--status-danger)]">
-                                Reason: {s.rejection_reason}
-                              </p>
-                            )}
+                        {s.rejection_reason && (
+                          <p className="mt-0.5 text-xs text-[var(--status-danger)]">
+                            Reason: {s.rejection_reason}
+                          </p>
+                        )}
                           </div>
                           <div className="flex items-center gap-3 tabular-nums">
                             <span className="text-xs text-[var(--text-secondary)]">
-                              {formatCompactNumber(s.current_views)} views
+                              {formatCompactNumber(s.current_views)} verified views
                             </span>
                             <span className="font-semibold">
                               {formatMoney(s.accrued_minor, campaign.currency)}
@@ -349,6 +405,15 @@ export function CampaignDetailClient({
                             </Badge>
                           </div>
                         </div>
+
+                        <SubmissionProofUpdater
+                          submissionId={s.id}
+                          platform={s.platform}
+                          status={s.status}
+                          initialProofUrl={s.proof_screenshot_url}
+                          initialReportedViews={s.reported_views}
+                          currentVerifiedViews={s.current_views}
+                        />
 
                         {s.status === "denied" && (
                           <div className="flex flex-wrap items-center gap-2 pt-1">

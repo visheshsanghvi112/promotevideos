@@ -31,6 +31,8 @@ export default async function CampaignDetailPage({
     post_url: string;
     status: string;
     current_views: number;
+    reported_views: number;
+    proof_screenshot_url: string | null;
     accrued_minor: number;
     rejection_reason: string | null;
   }[] = [];
@@ -77,7 +79,7 @@ export default async function CampaignDetailPage({
           .eq("status", "verified"),
         supabase
           .from("content_submissions")
-          .select("id, platform, post_url, status, current_views, accrued_minor, rejection_reason")
+          .select("id, platform, post_url, status, current_views, reported_views, proof_screenshot_url, accrued_minor, rejection_reason")
           .eq("campaign_id", campaign.id)
           .eq("user_id", session.user.id)
           .order("created_at", { ascending: false }),
@@ -88,6 +90,8 @@ export default async function CampaignDetailPage({
       mySubmissions = (subs ?? []).map((s) => ({
         ...s,
         current_views: Number(s.current_views ?? 0),
+        reported_views: Number(s.reported_views ?? 0),
+        proof_screenshot_url: s.proof_screenshot_url ?? null,
         accrued_minor: Number(s.accrued_minor ?? 0),
       }));
     }

@@ -16,7 +16,7 @@ export function FileUploadField({
 }: {
   label: string;
   hint: string;
-  folder: "avatars" | "covers" | "assets";
+  folder: "avatars" | "covers" | "assets" | "proofs";
   accept: string;
   valueUrl: string | null;
   valueName?: string;

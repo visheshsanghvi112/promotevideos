@@ -49,7 +49,7 @@ export async function POST(req: Request) {
 
   let query = admin
     .from("content_submissions")
-    .select("id, platform, canonical_post_id, current_views, likes_count, comments_count, shares_count")
+    .select("id, platform, canonical_post_id, current_views, reported_views, likes_count, comments_count, shares_count")
     .in("status", ["approved", "tracking"]);
 
   if (submissionIdFilter) {
@@ -83,12 +83,23 @@ export async function POST(req: Request) {
       nextViews = liveYt.views;
       nextLikes = liveYt.likes;
       nextComments = liveYt.comments;
+    } else if (simulateIncrement !== null) {
+      // Explicit prototype simulation triggered by moderator test control
+      nextViews += simulateIncrement;
+      nextLikes += Math.round(simulateIncrement * 0.045);
+      nextComments += Math.round(simulateIncrement * 0.004);
     } else {
-      // Deterministic prototype growth step when testing without live social API traffic
-      const increment = simulateIncrement ?? 2500;
-      nextViews += increment;
-      nextLikes += Math.round(increment * 0.045);
-      nextComments += Math.round(increment * 0.004);
+      // Non-YouTube platforms wait for Creator Insights Proof + Brand/Admin verification (no GST/Meta app block)
+      results.push({
+        submissionId: sub.id,
+        views: nextViews,
+        result: {
+          status: "awaiting_manual_proof_verification",
+          platform: sub.platform,
+          reportedViews: Number(sub.reported_views ?? 0),
+        },
+      });
+      continue;
     }
 
     const { data: rpcRes } = await admin.rpc("record_view_snapshot_and_accrue", {
@@ -99,6 +110,14 @@ export async function POST(req: Request) {
       p_comments: nextComments,
       p_shares: nextShares,
     });
+
+    await admin
+      .from("content_submissions")
+      .update({
+        verification_method: liveYt ? "youtube_api" : "simulated_test",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", sub.id);
 
     results.push({ submissionId: sub.id, views: nextViews, result: rpcRes });
   }

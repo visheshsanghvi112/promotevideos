@@ -53,9 +53,20 @@ export default async function AdminPage() {
     entity_id: string | null;
     created_at: string;
   }[] = [];
+  let proofQueue: {
+    id: string;
+    platform: string;
+    postUrl: string;
+    status: string;
+    currentViews: number;
+    reportedViews: number;
+    proofScreenshotUrl: string | null;
+    username: string;
+    campaignTitle: string;
+  }[] = [];
 
   if (admin) {
-    const [{ data: entries }, { data: wds }, { data: pends }, { data: flags }, { data: logs }] =
+    const [{ data: entries }, { data: wds }, { data: pends }, { data: flags }, { data: logs }, { data: subs }] =
       await Promise.all([
         admin.from("ledger_entries").select("direction, amount_minor"),
         admin
@@ -75,6 +86,13 @@ export default async function AdminPage() {
           .select("id, action, entity_type, entity_id, created_at")
           .order("created_at", { ascending: false })
           .limit(20),
+        admin
+          .from("content_submissions")
+          .select("id, platform, post_url, status, current_views, reported_views, proof_screenshot_url, profiles(username), campaigns(title)")
+          .neq("platform", "youtube")
+          .in("status", ["pending_review", "approved", "tracking"])
+          .order("updated_at", { ascending: false })
+          .limit(25),
       ]);
 
     let debits = 0;
@@ -113,6 +131,21 @@ export default async function AdminPage() {
 
     fraudFlags = flags ?? [];
     auditLogs = logs ?? [];
+    proofQueue = (subs ?? []).map((s) => {
+      const prof = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles;
+      const camp = Array.isArray(s.campaigns) ? s.campaigns[0] : s.campaigns;
+      return {
+        id: s.id,
+        platform: s.platform,
+        postUrl: s.post_url,
+        status: s.status,
+        currentViews: Number(s.current_views ?? 0),
+        reportedViews: Number(s.reported_views ?? 0),
+        proofScreenshotUrl: s.proof_screenshot_url ?? null,
+        username: prof?.username ?? "creator",
+        campaignTitle: camp?.title ?? "Campaign",
+      };
+    });
   }
 
   return (
@@ -122,6 +155,7 @@ export default async function AdminPage() {
         reconciliation={reconciliation}
         withdrawals={withdrawals}
         pendingBalances={pendingBalances}
+        proofQueue={proofQueue}
         fraudFlags={fraudFlags}
         auditLogs={auditLogs}
       />

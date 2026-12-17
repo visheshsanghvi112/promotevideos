@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const file = formData?.get("file");
   const folderRaw = formData?.get("folder");
   const folder =
-    folderRaw === "avatars" || folderRaw === "covers" || folderRaw === "assets"
+    folderRaw === "avatars" || folderRaw === "covers" || folderRaw === "assets" || folderRaw === "proofs"
       ? folderRaw
       : "uploads";
 
