@@ -364,32 +364,30 @@ export default async function HomePage() {
               </div>
             </div>
 
-            {/* Two-Sided Architecture Bento */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card interactive className="p-6">
-                <div className="flex items-center justify-between">
-                  <Badge tone="accent">For Creators &amp; Clip Operators</Badge>
-                  <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-                </div>
-                <h2 className="mt-3 text-lg font-semibold tracking-tight">
-                  No hidden rules. Predictable CPM &amp; hybrid payouts.
+            {/* Quiet Editorial Two-Sided Architecture Strip (Unboxed Contrast to Calculator) */}
+            <div className="grid gap-8 border-t border-[var(--border-hairline)] pt-8 md:grid-cols-2">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-[var(--accent)]">
+                  For Creators &amp; Clip Operators
+                </p>
+                <h2 className="text-lg font-semibold tracking-tight">
+                  Predictable CPM &amp; hybrid payouts with zero hidden deductions.
                 </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                <p className="max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
                   Inspect minimum view thresholds, follower gates, remaining campaign escrow, and attribution links before joining—then track every accrual entry in your wallet ledger.
                 </p>
-              </Card>
-              <Card interactive className="p-6">
-                <div className="flex items-center justify-between">
-                  <Badge tone="positive">For Growth &amp; Brand Teams</Badge>
-                  <Briefcase className="h-4 w-4 text-[var(--status-positive)]" />
-                </div>
-                <h2 className="mt-3 text-lg font-semibold tracking-tight">
+              </div>
+              <div className="space-y-2 border-t border-[var(--border-hairline)] pt-6 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+                <p className="text-xs font-semibold text-[var(--status-positive)]">
+                  For Growth &amp; Brand Teams
+                </p>
+                <h2 className="text-lg font-semibold tracking-tight">
                   Self-serve escrow, bulk clip review, and live ROI telemetry.
                 </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                  Launch campaigns in minutes, bulk-approve verified clips, inspect creator Insights screenshots, track click attribution, and refund unspent budget anytime.
+                <p className="max-w-lg text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Launch campaigns in minutes via Razorpay, bulk-approve verified clips, inspect creator Insights screenshots, track click attribution, and refund unspent budget anytime.
                 </p>
-              </Card>
+              </div>
             </div>
           </section>
         )}

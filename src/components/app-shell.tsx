@@ -167,29 +167,38 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to content
+      </a>
       {/* Translucent Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-translucent)] backdrop-blur-md">
+      <header
+        style={{ viewTransitionName: "persistent-nav" }}
+        className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-translucent)] backdrop-blur-md"
+      >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:hidden"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:hidden"
               aria-label="Toggle navigation"
             >
-              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {mobileOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
             </button>
             <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
               <VeloLogo size={28} />
-              <span className="text-base tracking-[-0.02em]">Velo</span>
+              <span className="font-display text-base tracking-[-0.02em]" translate="no">Velo</span>
             </Link>
             {!showSidebar && (
-              <nav className="ml-4 hidden items-center gap-1 md:flex">
+              <nav aria-label="Primary navigation" className="ml-4 hidden items-center gap-1 md:flex">
                 {publicTopLinks.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
+                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   >
                     {link.label}
                   </Link>
@@ -202,11 +211,12 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="hidden h-9 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer"
+              aria-label="Quick navigation"
+              className="hidden h-9 cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:inline-flex"
             >
-              <Search className="h-3.5 w-3.5" />
-              <span>Jump to...</span>
-              <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Jump to…</span>
+              <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">⌘&nbsp;K</kbd>
             </button>
             {session.user && (
               <div className="hidden items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:flex">
@@ -442,7 +452,7 @@ export function AppShell({
         )}
 
         {/* Main Content */}
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id="main-content" className="min-w-0 flex-1">{children}</main>
       </div>
 
       {/* Footer */}
@@ -461,7 +471,10 @@ export function AppShell({
       {/* Cmd+K Quick Command Palette */}
       {cmdOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-20 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick navigation"
+          className="fixed inset-0 z-50 flex items-start justify-center overscroll-contain bg-black/50 p-4 pt-20 backdrop-blur-xs"
           onClick={() => setCmdOpen(false)}
         >
           <Card
@@ -469,12 +482,15 @@ export function AppShell({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] pb-2">
-              <Search className="h-4 w-4 text-[var(--text-secondary)]" />
+              <Search className="h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
               <input
+                id="cmd-palette-search"
+                name="cmd-palette-search"
+                aria-label="Search routes"
                 autoFocus
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
-                placeholder="Navigate to Marketplace, Wallet, Brand Studio, Admin..."
+                placeholder="Navigate to Marketplace, Wallet, Brand Studio, Admin…"
                 className="w-full bg-transparent text-sm outline-none"
               />
             </div>

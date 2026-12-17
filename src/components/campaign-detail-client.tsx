@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState, ViewTransition } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Bookmark, Calculator, CheckCircle2, Copy, Download, Eye, Link2, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
 import type { CampaignDTO } from "@/lib/types";
@@ -227,14 +227,20 @@ export function CampaignDetailClient({
   }
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/campaigns"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to marketplace
-      </Link>
+    <ViewTransition
+      enter={{ "nav-forward": "nav-forward", "nav-back": "nav-back", default: "none" }}
+      exit={{ "nav-forward": "nav-forward", "nav-back": "nav-back", default: "none" }}
+      default="none"
+    >
+      <div className="space-y-6">
+        <Link
+          href="/campaigns"
+          transitionTypes={["nav-back"]}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to marketplace
+        </Link>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Main Column */}
@@ -254,27 +260,37 @@ export function CampaignDetailClient({
                 {bookmarked ? "Saved" : "Save"}
               </Button>
             </div>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight">{campaign.title}</h1>
+            <ViewTransition name={`campaign-title-${campaign.id}`} share="text-morph">
+              <h1 className="mt-3 text-2xl font-semibold tracking-tight">{campaign.title}</h1>
+            </ViewTransition>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
               Sponsored by <span className="font-medium text-[var(--text-primary)]">{campaign.brandName}</span>
             </p>
           </div>
 
-          {/* Segmented Tabs */}
+          {/* Segmented Tabs with ViewTransition sliding indicator */}
           <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
             {(["overview", "rules", "leaderboard"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
-                onClick={() => setTab(t)}
+                onClick={() => startTransition(() => setTab(t))}
                 className={cn(
-                  "rounded-lg px-4 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer",
+                  "relative rounded-lg px-4 py-1.5 text-xs font-medium capitalize transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
                   tab === t
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
-                {t === "rules" ? "Rules & Eligibility" : t}
+                <span>{t === "rules" ? "Rules & Eligibility" : t}</span>
+                {tab === t && (
+                  <ViewTransition name="campaign-detail-tab" share="tab-pill">
+                    <span
+                      className="pointer-events-none absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-white/85"
+                      aria-hidden="true"
+                    />
+                  </ViewTransition>
+                )}
               </button>
             ))}
           </div>
@@ -803,5 +819,6 @@ export function CampaignDetailClient({
         </div>
       </div>
     </div>
+    </ViewTransition>
   );
 }

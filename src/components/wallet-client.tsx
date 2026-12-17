@@ -317,21 +317,25 @@ export function WalletClient({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                <label htmlFor="withdraw-destination" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                   {rail === "upi" ? "UPI ID" : rail === "bank_imps" ? "Account / IFSC" : "Solana Address"}
                 </label>
                 <input
+                  id="withdraw-destination"
+                  name="destination"
+                  spellCheck={false}
+                  autoCapitalize="none"
                   required
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                   placeholder={PAYOUT_RAILS.find((r) => r.id === rail)?.placeholder}
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm focus:border-[var(--accent)]"
                 />
               </div>
 
               <div>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                  <label htmlFor="withdraw-amount" className="block text-xs font-medium text-[var(--text-secondary)]">
                     Amount (INR)
                   </label>
                   <div className="flex items-center gap-1">
@@ -348,7 +352,7 @@ export function WalletClient({
                         key={preset.label}
                         type="button"
                         onClick={() => setAmountInr(preset.val)}
-                        className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                        className="cursor-pointer rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                       >
                         {preset.label}
                       </button>
@@ -356,13 +360,16 @@ export function WalletClient({
                   </div>
                 </div>
                 <input
+                  id="withdraw-amount"
+                  name="amountInr"
                   type="number"
+                  inputMode="numeric"
                   min={500}
                   step={1}
                   required
                   value={amountInr}
                   onChange={(e) => setAmountInr(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums outline-none focus:border-[var(--accent)]"
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums focus:border-[var(--accent)]"
                 />
               </div>
             </div>
@@ -374,7 +381,7 @@ export function WalletClient({
                   : "Available balance is below ₹500.00 — release a T+7 pending hold in Admin Ops to test payouts."}
               </span>
               <Button type="submit" disabled={!canWithdraw || submitting}>
-                {submitting ? "Locking..." : "Submit withdrawal request"}
+                {submitting ? "Locking…" : "Submit withdrawal request"}
               </Button>
             </div>
           </form>

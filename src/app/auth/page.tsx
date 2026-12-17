@@ -288,12 +288,14 @@ function AuthFormInner() {
                     id="auth-username"
                     name="username"
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="rohan_clips"
+                    placeholder="creator_handle"
                     pattern="^[a-zA-Z0-9_-]{3,32}$"
-                    className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                    className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm focus:border-[var(--accent)]"
                   />
                 </div>
               </>
@@ -308,11 +310,13 @@ function AuthFormInner() {
                 name="email"
                 type="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm focus:border-[var(--accent)]"
               />
             </div>
 
@@ -332,15 +336,15 @@ function AuthFormInner() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-3 pr-10 text-sm outline-none focus:border-[var(--accent)]"
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-3 pr-10 text-sm focus:border-[var(--accent)]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="absolute right-2.5 top-2.5 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
@@ -348,7 +352,7 @@ function AuthFormInner() {
 
           <Button type="submit" size="lg" className="w-full" disabled={loading}>
             {loading
-              ? "Please wait..."
+              ? "Please wait…"
               : tab === "login"
               ? "Sign in"
               : tab === "magic"

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { ArrowUpRight, Eye, ShieldCheck, Users } from "lucide-react";
 import type { CampaignDTO } from "@/lib/types";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
@@ -19,7 +20,11 @@ export function CampaignCard({
   const remainingPct = 100 - spentPct;
 
   return (
-    <Link href={`/campaigns/${campaign.slug}`} className="group block h-full">
+    <Link
+      href={`/campaigns/${campaign.slug}`}
+      transitionTypes={["nav-forward"]}
+      className="group block h-full"
+    >
       <Card interactive className="flex h-full flex-col justify-between overflow-hidden p-5">
         <div>
           {campaign.coverUrl ? (
@@ -80,8 +85,10 @@ export function CampaignCard({
           )}
 
           <h3 className="flex items-start justify-between gap-2 text-base font-semibold tracking-tight leading-snug text-[var(--text-primary)] group-hover:text-[var(--accent)]">
-            <span>{campaign.title}</span>
-            <ArrowUpRight className="mt-0.5 h-4 w-4 shrink-0 opacity-40 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
+            <ViewTransition name={`campaign-title-${campaign.id}`} share="text-morph">
+              <span>{campaign.title}</span>
+            </ViewTransition>
+            <ArrowUpRight aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 opacity-40 transition-[transform,opacity] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
           </h3>
 
           <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">

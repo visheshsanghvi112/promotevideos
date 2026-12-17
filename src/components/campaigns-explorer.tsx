@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { startTransition, useMemo, useState, ViewTransition } from "react";
 import { toast } from "sonner";
 import { Bookmark, Search } from "lucide-react";
 import type { CampaignDTO } from "@/lib/types";
@@ -119,15 +119,23 @@ export function CampaignsExplorer({
             <button
               key={seg.id}
               type="button"
-              onClick={() => setSegment(seg.id)}
+              onClick={() => startTransition(() => setSegment(seg.id))}
               className={cn(
-                "rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer",
+                "relative rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
                 segment === seg.id
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               )}
             >
-              {seg.label}
+              <span>{seg.label}</span>
+              {segment === seg.id && (
+                <ViewTransition name="marketplace-segment-pill" share="tab-pill">
+                  <span
+                    className="pointer-events-none absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-[var(--accent)]"
+                    aria-hidden="true"
+                  />
+                </ViewTransition>
+              )}
             </button>
           ))}
         </div>
@@ -136,15 +144,15 @@ export function CampaignsExplorer({
       <Card className="p-4">
         <div className="grid gap-3 md:grid-cols-12">
           <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-secondary)]" />
+            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
             <input
               id="campaign-search"
               name="q"
               aria-label="Search campaigns"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search campaigns, brands, or topics..."
-              className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 text-sm outline-none focus:border-[var(--accent)]"
+              placeholder="Search campaigns, brands, or topics…"
+              className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-9 pr-3 text-sm focus:border-[var(--accent)]"
             />
           </div>
 
