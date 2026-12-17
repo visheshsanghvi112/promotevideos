@@ -62,6 +62,7 @@ export async function POST() {
         slug: c.slug,
         title: c.title,
         description: c.description,
+        cover_url: c.coverUrl ?? null,
         status: "active",
         visibility: "public",
         reward_model: c.rewardModel,

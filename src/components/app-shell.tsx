@@ -76,6 +76,14 @@ export function AppShell({
   const [loadingNotifs, setLoadingNotifs] = useState(false);
 
   const activeRole = session.user?.role ?? "creator";
+  const showSidebar = Boolean(session.user) || pathname !== "/";
+
+  const publicTopLinks = [
+    { href: "/campaigns", label: "Marketplace" },
+    { href: "/users", label: "Creators" },
+    { href: "/leaderboard", label: "Leaderboard" },
+    { href: "/faq", label: "FAQ" },
+  ];
 
   const navItems = [
     { href: "/", label: "Home", icon: Home, show: true },
@@ -179,6 +187,19 @@ export function AppShell({
             <Badge tone="neutral" className="hidden sm:inline-flex">
               Escrow Marketplace
             </Badge>
+            {!showSidebar && (
+              <nav className="ml-4 hidden items-center gap-1 md:flex">
+                {publicTopLinks.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
           </div>
 
           <div className="relative flex items-center gap-2">
@@ -333,9 +354,10 @@ export function AppShell({
         </div>
       )}
 
-      <div className="mx-auto flex max-w-7xl gap-6 px-4 py-6 sm:px-6">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-56 shrink-0 lg:block">
+      <div className={cn("mx-auto flex gap-6 px-4 py-6 sm:px-6", showSidebar ? "max-w-7xl" : "max-w-6xl py-8")}>
+        {/* Desktop Sidebar (Authenticated Workspace & Inner Routes) */}
+        {showSidebar && (
+          <aside className="hidden w-56 shrink-0 lg:block">
           <nav className="sticky top-20 space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -359,6 +381,7 @@ export function AppShell({
             })}
           </nav>
         </aside>
+        )}
 
         {/* Mobile Drawer */}
         {mobileOpen && (

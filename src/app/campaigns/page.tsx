@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell";
 import { CampaignsExplorer } from "@/components/campaigns-explorer";
 import { getViewerSession, listPublicCampaigns } from "@/lib/data-service";
+import { DEMO_CAMPAIGNS } from "@/lib/demo-data";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export default async function CampaignsPage() {
   return (
     <AppShell session={session}>
       <CampaignsExplorer
-        initialCampaigns={campaigns}
+        initialCampaigns={campaigns.length > 0 ? campaigns : DEMO_CAMPAIGNS}
         initialBookmarkedIds={bookmarkedIds}
         connectedAccounts={connectedAccounts}
         isLoggedIn={Boolean(session.user)}

@@ -171,10 +171,10 @@ export function CampaignsExplorer({
             onChange={(e) => setRewardModel(e.target.value as typeof rewardModel)}
             className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
           >
-            <option value="all">All Payout Models</option>
+            <option value="all">All Models</option>
             <option value="cpm">CPM Only</option>
             <option value="fixed">Fixed Bounty</option>
-            <option value="hybrid">Hybrid (CPM + Fixed)</option>
+            <option value="hybrid">Hybrid</option>
           </select>
 
           <select

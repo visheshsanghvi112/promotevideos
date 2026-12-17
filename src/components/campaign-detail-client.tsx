@@ -129,12 +129,12 @@ export function CampaignDetailClient({
       : 0;
 
   async function handleJoin() {
-    if (isPreviewMode) {
-      toast.info("Connect Supabase in .env.local to join campaigns live.");
+    if (!isLoggedIn) {
+      router.push("/auth?tab=register");
       return;
     }
-    if (!isLoggedIn) {
-      router.push("/auth");
+    if (isPreviewMode) {
+      toast.info("This is a sample showcase campaign — launch a live campaign in Brand Studio or seed live campaigns from Home.");
       return;
     }
     setJoining(true);

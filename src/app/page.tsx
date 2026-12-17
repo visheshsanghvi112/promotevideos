@@ -8,6 +8,7 @@ import { SeedButton } from "@/components/seed-button";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getViewerSession, listPublicCampaigns } from "@/lib/data-service";
+import { DEMO_CAMPAIGNS } from "@/lib/demo-data";
 import { buildSevenDaySeries, formatCompactNumber, formatMoney, getDaysAgoIso } from "@/lib/format";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -341,7 +342,7 @@ export default async function HomePage() {
                   </Link>
                   <Link href="/campaigns">
                     <Button size="md" variant="ghost" className="h-10 px-3.5">
-                      Browse Pools ({campaigns.length})
+                      Browse Pools ({(campaigns.length > 0 ? campaigns : DEMO_CAMPAIGNS).length})
                     </Button>
                   </Link>
                 </div>
@@ -396,44 +397,37 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* Active Campaigns Grid */}
+        {/* Active Campaigns Grid (shows visual sample showcase when 0 live DB campaigns exist yet) */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold tracking-tight">Active Campaigns</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold tracking-tight">
+                  {campaigns.length > 0 ? "Active Campaigns" : "Featured Campaign Formats"}
+                </h2>
+                {campaigns.length === 0 && <Badge tone="neutral">Sample Showcase</Badge>}
+              </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 Transparent CPM &amp; hybrid pools with upfront eligibility and remaining budget visibility
               </p>
             </div>
-            <Link
-              href="/campaigns"
-              className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline"
-            >
-              View all
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <div className="flex items-center gap-3">
+              {campaigns.length === 0 && session.user && <SeedButton />}
+              <Link
+                href="/campaigns"
+                className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline"
+              >
+                View all
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
 
-          {campaigns.length === 0 ? (
-            <Card className="p-8 text-center">
-              <p className="text-sm font-medium">No active campaigns published yet.</p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Seed 3 sample campaigns to explore the creator flow, or launch your own campaign in Brand Studio.
-              </p>
-              <div className="mt-4 flex justify-center gap-3">
-                <SeedButton />
-                <Link href="/brand/new">
-                  <Button variant="outline">Launch campaign</Button>
-                </Link>
-              </div>
-            </Card>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {campaigns.slice(0, 6).map((c) => (
-                <CampaignCard key={c.id} campaign={c} />
-              ))}
-            </div>
-          )}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {(campaigns.length > 0 ? campaigns : DEMO_CAMPAIGNS).slice(0, 6).map((c) => (
+              <CampaignCard key={c.id} campaign={c} />
+            ))}
+          </div>
         </section>
       </div>
     </AppShell>

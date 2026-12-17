@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
-import { Briefcase, Sparkles } from "lucide-react";
+import { Briefcase, CheckCircle2, Eye, EyeOff, ShieldCheck, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
 import { Button, cn } from "@/components/ui/button";
@@ -26,6 +26,7 @@ function AuthFormInner() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [magicSent, setMagicSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -114,11 +115,17 @@ function AuthFormInner() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] px-4 py-12">
       <div className="grid w-full max-w-4xl items-stretch gap-6 lg:grid-cols-12">
-        {/* Left Credibility & Marketplace Preview Panel */}
-        <Card className="hidden flex-col justify-between p-8 lg:col-span-5 lg:flex">
+        {/* Left Dark Obsidian Editorial Showcase Panel */}
+        <div
+          className="relative hidden flex-col justify-between overflow-hidden rounded-2xl border border-white/10 p-8 text-white shadow-xl lg:col-span-5 lg:flex"
+          style={{
+            background:
+              "radial-gradient(90% 60% at 15% 10%, rgba(59, 130, 246, 0.28) 0%, transparent 65%), radial-gradient(80% 50% at 90% 90%, rgba(16, 185, 129, 0.16) 0%, transparent 60%), #0B0E17",
+          }}
+        >
           <div className="space-y-5">
-            <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)] text-xs font-bold text-white shadow-xs">
+            <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
                 V
               </span>
               <span className="text-lg">Velo</span>
@@ -126,26 +133,42 @@ function AuthFormInner() {
             <h2 className="text-2xl font-semibold tracking-tight leading-snug">
               Transparent payouts for creators. Live ROI for brands.
             </h2>
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-              One account lets you switch seamlessly between Creator earnings, Brand campaign launches, and Admin ledger verification.
+            <p className="text-sm leading-relaxed text-slate-300">
+              One workspace to join CPM campaigns, verify views, moderate clips, and withdraw via UPI, Bank IMPS, or USDC.
             </p>
+
+            {/* Floating Frosted Payout Card Preview */}
+            <div className="rounded-2xl border border-white/12 bg-white/[0.06] p-4 backdrop-blur-md">
+              <div className="flex items-center justify-between text-[11px] text-slate-300">
+                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Settled via UPI
+                </span>
+                <span className="tabular-nums text-slate-400">102.4K verified views</span>
+              </div>
+              <p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-white">
+                ₹18,432.00
+              </p>
+              <p className="mt-1 text-[11px] text-slate-400">
+                FinFlow AI Shorts · Double-Entry Verified
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-3 border-t border-[var(--border-hairline)] pt-5 text-xs text-[var(--text-secondary)]">
+          <div className="space-y-2.5 border-t border-white/10 pt-5 text-xs text-slate-300">
             <div className="flex items-center justify-between">
-              <span>Escrow rails</span>
-              <span className="font-medium text-[var(--text-primary)]">Razorpay Test + Double-Entry</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-400">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                Escrow engine
+              </span>
+              <span className="font-medium text-white">Razorpay + PostgreSQL ACID</span>
             </div>
             <div className="flex items-center justify-between">
-              <span>Tracking engines</span>
-              <span className="font-medium text-[var(--text-primary)]">YouTube API v3 + IG Proof</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span>Creator payouts</span>
-              <span className="font-medium text-[var(--text-primary)]">UPI / Bank IMPS / USDC</span>
+              <span className="text-slate-400">Tracking rails</span>
+              <span className="font-medium text-white">YouTube API v3 + IG Proof</span>
             </div>
           </div>
-        </Card>
+        </div>
 
         <Card className="w-full p-7 lg:col-span-7">
           <div className="mb-6 flex items-center justify-between">
@@ -297,18 +320,28 @@ function AuthFormInner() {
               <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                 Password
               </label>
-              <input
-                id="auth-password"
-                name="password"
-                type="password"
-                autoComplete={tab === "register" ? "new-password" : "current-password"}
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-              />
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={tab === "register" ? "new-password" : "current-password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-3 pr-10 text-sm outline-none focus:border-[var(--accent)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-2.5 top-2.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
           )}
 
@@ -336,6 +369,24 @@ function AuthFormInner() {
           className="w-full"
           onClick={handleGoogle}
         >
+          <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.14 7.21 24 12 24Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.03 14.02A7.22 7.22 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.18 15.3 0 12 0 7.21 0 3.04 2.86 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z"
+            />
+          </svg>
           Continue with Google
         </Button>
         </Card>

@@ -132,26 +132,38 @@ export function WalletClient({
 
   return (
     <div className="space-y-6">
-      {/* Wallet Hero Card */}
-      <Card className="overflow-hidden p-6 sm:p-7">
+      {/* Titanium Obsidian Wallet Balance Hero Card */}
+      <div
+        className="relative overflow-hidden rounded-3xl border border-white/10 p-6 text-white shadow-xl sm:p-8"
+        style={{
+          background:
+            "radial-gradient(85% 70% at 90% 0%, rgba(59, 130, 246, 0.25) 0%, transparent 60%), radial-gradient(70% 60% at 0% 100%, rgba(16, 185, 129, 0.16) 0%, transparent 55%), #0B0E17",
+        }}
+      >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="text-xs font-medium text-[var(--text-secondary)]">
-              Total Creator Wallet Balance
-            </span>
-            <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Velo Treasury · @{username}
+            </div>
+            <p className="mt-4 text-xs font-medium text-slate-400">Total Creator Balance</p>
+            <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums text-white sm:text-5xl">
               {formatMoney(totalAccountMinor, "INR")}
             </p>
-            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            <p className="mt-2 text-xs text-slate-300">
               Available now:{" "}
-              <strong className="text-[var(--status-positive)] tabular-nums">
+              <strong className="text-emerald-400 tabular-nums">
                 {formatMoney(wallet.availableMinor, "INR")}
               </strong>{" "}
-              · Backed by PostgreSQL double-entry ledger
+              · PostgreSQL Double-Entry Ledger
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => setShowShareCard(true)}>
+            <Button
+              variant="outline"
+              onClick={() => setShowShareCard(true)}
+              className="border-white/20 bg-white/[0.07] text-white hover:bg-white/[0.14] hover:border-white/30"
+            >
               <Share2 className="h-4 w-4" />
               Revenue Card
             </Button>
@@ -163,53 +175,53 @@ export function WalletClient({
         </div>
 
         {/* Multi-Bucket Allocation Bar */}
-        <div className="mt-6 space-y-2">
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+        <div className="mt-6 space-y-2 border-t border-white/10 pt-5">
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
             {wallet.availableMinor > 0 && (
               <div
-                className="h-full bg-[var(--status-positive)] transition-all duration-300"
+                className="h-full bg-emerald-400 transition-all duration-300"
                 style={{ width: `${pctOf(wallet.availableMinor)}%` }}
               />
             )}
             {wallet.pendingMinor > 0 && (
               <div
-                className="h-full bg-[var(--status-warning)] transition-all duration-300"
+                className="h-full bg-amber-400 transition-all duration-300"
                 style={{ width: `${pctOf(wallet.pendingMinor)}%` }}
               />
             )}
             {wallet.clearingMinor > 0 && (
               <div
-                className="h-full bg-[var(--accent)] transition-all duration-300"
+                className="h-full bg-blue-400 transition-all duration-300"
                 style={{ width: `${pctOf(wallet.clearingMinor)}%` }}
               />
             )}
             {wallet.reservedMinor > 0 && (
               <div
-                className="h-full bg-[var(--text-secondary)] transition-all duration-300"
+                className="h-full bg-slate-400 transition-all duration-300"
                 style={{ width: `${pctOf(wallet.reservedMinor)}%` }}
               />
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-slate-300 tabular-nums">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--status-positive)]" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
               Available ({formatMoney(wallet.availableMinor, "INR")})
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--status-warning)]" />
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
               Pending T+7 ({formatMoney(wallet.pendingMinor, "INR")})
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+              <span className="h-2 w-2 rounded-full bg-blue-400" />
               Clearing ({formatMoney(wallet.clearingMinor, "INR")})
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--text-secondary)]" />
+              <span className="h-2 w-2 rounded-full bg-slate-400" />
               Reserved ({formatMoney(wallet.reservedMinor, "INR")})
             </span>
           </div>
         </div>
-      </Card>
+      </div>
 
       {/* 4 Segregated Balance Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

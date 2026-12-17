@@ -42,7 +42,7 @@ export const DEMO_CAMPAIGNS: CampaignDTO[] = [
     brandName: "FinFlow Technologies",
     description:
       "Create crisp 30–50 second vertical explainers showing how FinFlow categorizes UPI expenses automatically. High-retention hooks and clean captions perform best.",
-    coverUrl: null,
+    coverUrl: "/covers/fintech-shorts.jpg",
     status: "active",
     rewardModel: "cpm",
     currency: "INR",
@@ -76,7 +76,7 @@ export const DEMO_CAMPAIGNS: CampaignDTO[] = [
     brandName: "DevStack Labs",
     description:
       "Share authentic architecture breakdowns, carousel comparisons, or founder walkthroughs highlighting DevStack's zero-config Postgres previews on LinkedIn.",
-    coverUrl: null,
+    coverUrl: "/covers/b2b-cloud.jpg",
     status: "active",
     rewardModel: "hybrid",
     currency: "INR",
@@ -110,7 +110,7 @@ export const DEMO_CAMPAIGNS: CampaignDTO[] = [
     brandName: "PixelForge Games",
     description:
       "Cut fast-paced gameplay highlights and meme reactions from the Arena Clash tournament pack. Raw 60fps gameplay assets provided after joining.",
-    coverUrl: null,
+    coverUrl: "/covers/creator-gear.jpg",
     status: "active",
     rewardModel: "cpm",
     currency: "INR",
