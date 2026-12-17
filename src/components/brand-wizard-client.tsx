@@ -5,28 +5,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CreditCard, ShieldCheck } from "lucide-react";
 import { formatMoney } from "@/lib/format";
+import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => {
-      open: () => void;
-    };
-  }
-}
-
-async function loadRazorpayScript(): Promise<boolean> {
-  if (window.Razorpay) return true;
-  return new Promise((resolve) => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean }) {
   const router = useRouter();
@@ -118,40 +100,27 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
         return;
       }
 
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        toast.error("Could not load Razorpay Checkout script.");
-        return;
-      }
-
-      const rzp = new window.Razorpay({
-        key: orderData.keyId,
-        amount: orderData.breakdown.totalMinor,
-        currency: "INR",
+      await openRazorpayCheckout({
+        keyId: orderData.keyId,
+        orderId: orderData.orderId,
+        amountMinor: orderData.breakdown.totalMinor,
+        currency: orderData.currency ?? "INR",
         name: "Velo Escrow (Test Mode)",
         description: `Fund ${orderData.campaignTitle}`,
-        order_id: orderData.orderId,
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          const verifyRes = await fetch("/api/payments/razorpay/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(response),
-          });
-          if (verifyRes.ok) {
-            toast.success("Payment verified! Escrow funded and campaign is now Active.");
-            router.push("/brand");
-            router.refresh();
-          } else {
-            toast.error("Payment signature verification failed.");
-          }
+        onVerified: () => {
+          toast.success("Payment verified! Escrow funded and campaign is now Active.");
+          router.push("/brand");
+          router.refresh();
         },
-        theme: { color: "#0071E3" },
+        onError: (msg) => {
+          toast.error(msg);
+          router.push(`/brand/campaigns/${campaignId}`);
+        },
+        onDismiss: () => {
+          toast.info("Checkout dismissed. Campaign saved as Pending Funding.");
+          router.push(`/brand/campaigns/${campaignId}`);
+        },
       });
-      rzp.open();
     } catch {
       toast.error("Failed to launch campaign");
     } finally {

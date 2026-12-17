@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Check, FileText, Pause, Play, RefreshCw, RotateCcw, UserPlus, X } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
+import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -149,35 +150,24 @@ export function BrandModerationClient({
       toast.error(orderData.error ?? "Order creation failed");
       return;
     }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => {
-      const RazorpayCtor = window.Razorpay;
-      if (!RazorpayCtor) return;
-      const rzp = new RazorpayCtor({
-        key: orderData.keyId,
-        amount: orderData.breakdown.totalMinor,
-        currency: "INR",
-        name: "Velo Escrow (Test Mode)",
-        description: `Top up ${campaign.title}`,
-        order_id: orderData.orderId,
-        handler: async (response: Record<string, string>) => {
-          const verifyRes = await fetch("/api/payments/razorpay/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(response),
-          });
-          if (verifyRes.ok) {
-            toast.success("Escrow funded!");
-            router.refresh();
-          } else {
-            toast.error("Signature verification failed");
-          }
-        },
-      });
-      rzp.open();
-    };
-    document.body.appendChild(script);
+    await openRazorpayCheckout({
+      keyId: orderData.keyId,
+      orderId: orderData.orderId,
+      amountMinor: orderData.breakdown.totalMinor,
+      currency: orderData.currency ?? "INR",
+      name: "Velo Escrow (Test Mode)",
+      description: `Top up ${campaign.title}`,
+      onVerified: () => {
+        toast.success("Escrow funded!");
+        router.refresh();
+      },
+      onError: (msg) => {
+        toast.error(msg);
+      },
+      onDismiss: () => {
+        toast.info("Payment cancelled.");
+      },
+    });
   }
 
   return (

@@ -45,22 +45,44 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
   }
 
+  const { data: member } = await admin
+    .from("org_members")
+    .select("member_role")
+    .eq("org_id", campaign.org_id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!member) {
+    return NextResponse.json({ error: "Forbidden: not a member of this brand workspace" }, { status: 403 });
+  }
+
   // Server-authoritative fee calculation (10% platform fee + 18% GST on fee)
   const poolMinor = Math.round(parsed.data.poolInr * 100);
   const feeMinor = Math.round(poolMinor * 0.1);
   const taxMinor = Math.round(feeMinor * 0.18);
   const totalMinor = poolMinor + feeMinor + taxMinor;
 
-  const razorpay = getRazorpayClient();
-  const rzpOrder = await razorpay.orders.create({
-    amount: totalMinor,
-    currency: "INR",
-    receipt: `camp_${campaign.id.slice(0, 8)}_${Date.now().toString().slice(-6)}`,
-    notes: {
-      campaignId: campaign.id,
-      orgId: campaign.org_id,
-    },
-  });
+  if (totalMinor < 100) {
+    return NextResponse.json({ error: "Minimum Razorpay order amount is 100 paise." }, { status: 400 });
+  }
+
+  let rzpOrder: { id: string };
+  try {
+    const razorpay = getRazorpayClient();
+    rzpOrder = await razorpay.orders.create({
+      amount: totalMinor,
+      currency: "INR",
+      receipt: `camp_${campaign.id.slice(0, 8)}_${Date.now().toString().slice(-6)}`,
+      notes: {
+        campaignId: campaign.id,
+        orgId: campaign.org_id,
+      },
+    });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Failed to create Razorpay order";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 
   const { data: orderRow, error } = await admin
     .from("payment_orders")
@@ -86,6 +108,8 @@ export async function POST(req: Request) {
   return NextResponse.json({
     keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
     orderId: rzpOrder.id,
+    amount: totalMinor,
+    currency: "INR",
     internalOrderId: orderRow.id,
     campaignTitle: campaign.title,
     breakdown: {

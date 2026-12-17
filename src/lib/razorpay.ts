@@ -2,7 +2,7 @@ import crypto from "crypto";
 import Razorpay from "razorpay";
 
 export function getRazorpayClient(): Razorpay {
-  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  const keyId = process.env.RAZORPAY_KEY_ID ?? process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
   const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
   if (!keyId || !keySecret) {
@@ -21,12 +21,18 @@ export function verifyRazorpayPaymentSignature(params: {
   signature: string;
 }): boolean {
   const secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!secret) return false;
+  if (!secret || !params.orderId || !params.paymentId || !params.signature) {
+    return false;
+  }
 
   const expected = crypto
     .createHmac("sha256", secret)
     .update(`${params.orderId}|${params.paymentId}`)
     .digest("hex");
+
+  if (expected.length !== params.signature.length) {
+    return false;
+  }
 
   return crypto.timingSafeEqual(
     Buffer.from(expected, "utf8"),
