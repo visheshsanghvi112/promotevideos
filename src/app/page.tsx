@@ -416,9 +416,9 @@ export default async function HomePage() {
 
           {campaigns.length === 0 ? (
             <Card className="p-8 text-center">
-              <p className="text-sm font-medium">No campaigns in your Supabase database yet.</p>
+              <p className="text-sm font-medium">No active campaigns published yet.</p>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Click below to seed 3 sample campaigns or launch your own in Brand Studio.
+                Seed 3 sample campaigns to explore the creator flow, or launch your own campaign in Brand Studio.
               </p>
               <div className="mt-4 flex justify-center gap-3">
                 <SeedButton />

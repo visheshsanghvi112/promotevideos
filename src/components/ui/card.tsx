@@ -4,12 +4,14 @@ import { cn } from "./button";
 export function Card({
   className,
   interactive = false,
+  elevated = false,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { interactive?: boolean }) {
+}: React.HTMLAttributes<HTMLDivElement> & { interactive?: boolean; elevated?: boolean }) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]",
+        "rounded-2xl border border-[var(--border-hairline)] shadow-[var(--shadow-card)]",
+        elevated ? "bg-[var(--bg-elevated)]" : "bg-[var(--bg-surface)]",
         interactive && "card-interactive",
         className
       )}
@@ -32,7 +34,7 @@ export function Badge({
     positive: "bg-[var(--status-positive-bg)] text-[var(--status-positive)] border border-[var(--status-positive)]/20",
     warning: "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning)]/20",
     danger: "bg-[var(--status-danger-bg)] text-[var(--status-danger)] border border-[var(--status-danger)]/20",
-    accent: "bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/20",
+    accent: "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20",
   }[tone];
 
   return (

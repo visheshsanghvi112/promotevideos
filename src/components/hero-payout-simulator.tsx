@@ -21,10 +21,10 @@ export function HeroPayoutSimulator() {
   const remainingPct = Math.max(12, Math.round(((escrowTotalMinor - grossMinor * 3) / escrowTotalMinor) * 100));
 
   return (
-    <Card className="relative overflow-hidden p-6">
+    <Card elevated className="relative overflow-hidden p-6">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)]/12 text-xs font-bold text-[var(--accent)]">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-xs font-bold text-[var(--accent)]">
             F
           </div>
           <div>
@@ -57,7 +57,7 @@ export function HeroPayoutSimulator() {
       </div>
 
       {/* Computed Payout Metric */}
-      <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
+      <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
             <span className="text-[11px] font-medium text-[var(--text-secondary)]">

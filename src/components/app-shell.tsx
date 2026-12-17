@@ -171,7 +171,7 @@ export function AppShell({
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
             <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
                 V
               </span>
               <span className="text-base">Velo</span>
@@ -346,13 +346,13 @@ export function AppShell({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all",
                     active
-                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs border border-[var(--border-hairline)]"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
                   )}
                 >
-                  <Icon className={cn("h-4 w-4", active && "text-[var(--accent)]")} />
+                  <Icon className={cn("h-4 w-4", active ? "text-[var(--accent)]" : "text-[var(--text-secondary)]")} />
                   {item.label}
                 </Link>
               );
