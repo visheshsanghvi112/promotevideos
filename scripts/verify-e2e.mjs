@@ -1,0 +1,492 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
+
+function loadEnvLocal() {
+  const envPath = path.resolve(process.cwd(), ".env.local");
+  if (!fs.existsSync(envPath)) {
+    throw new Error(".env.local is missing.");
+  }
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const k = trimmed.slice(0, eq).trim();
+    const v = trimmed.slice(eq + 1).trim();
+    if (!process.env[k]) process.env[k] = v;
+  }
+}
+
+loadEnvLocal();
+
+const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const RAZORPAY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+const CRON_SECRET = process.env.CRON_SECRET;
+
+assert(SUPABASE_URL && ANON_KEY && SERVICE_KEY && RAZORPAY_SECRET, "Missing required env vars in .env.local");
+
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+
+async function signInAndGetCookieHeader(email, password) {
+  const jar = new Map();
+  const ssr = createServerClient(SUPABASE_URL, ANON_KEY, {
+    cookies: {
+      getAll() {
+        return Array.from(jar.entries()).map(([name, value]) => ({ name, value }));
+      },
+      setAll(cookiesToSet) {
+        for (const { name, value } of cookiesToSet) {
+          if (value) jar.set(name, value);
+          else jar.delete(name);
+        }
+      },
+    },
+  });
+  const { error } = await ssr.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return Array.from(jar.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join("; ");
+}
+
+async function apiJson(route, options = {}) {
+  const res = await fetch(`${BASE_URL}${route}`, options);
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // non-json response
+  }
+  return { status: res.status, ok: res.ok, json, text, headers: res.headers };
+}
+
+async function run() {
+  const suffix = Date.now().toString().slice(-6);
+  const creatorEmail = `e2e.creator.${suffix}@example.com`;
+  const brandEmail = `e2e.brand.${suffix}@example.com`;
+  const password = "VeloE2EPassword!2026";
+
+  let creatorId = null;
+  let brandId = null;
+  let orgId = null;
+  let campaignId = null;
+  let campaignSlug = null;
+  let uploadedProofPath = null;
+
+  try {
+    // 1. Health & Public Pages
+    const health = await apiJson("/api/health");
+    assert.equal(health.status, 200, "Health endpoint should return 200");
+    assert.equal(health.json?.ok, true, "Health check ok must be true");
+
+    for (const p of ["/", "/campaigns", "/leaderboard", "/users", "/faq", "/terms", "/privacy", "/auth", "/setup"]) {
+      const r = await fetch(`${BASE_URL}${p}`);
+      assert.equal(r.status, 200, `Public route ${p} returned ${r.status}`);
+    }
+
+    // 2. Provision verified Creator + Brand users
+    const { data: cAuth, error: cErr } = await admin.auth.admin.createUser({
+      email: creatorEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { username: `e2ecreator${suffix}`, role: "creator" },
+    });
+    assert(!cErr && cAuth.user, `Failed creating creator: ${cErr?.message}`);
+    creatorId = cAuth.user.id;
+
+    const { data: bAuth, error: bErr } = await admin.auth.admin.createUser({
+      email: brandEmail,
+      password,
+      email_confirm: true,
+      user_metadata: { username: `e2ebrand${suffix}`, role: "brand" },
+    });
+    assert(!bErr && bAuth.user, `Failed creating brand: ${bErr?.message}`);
+    brandId = bAuth.user.id;
+
+    const [creatorCookie, brandCookie] = await Promise.all([
+      signInAndGetCookieHeader(creatorEmail, password),
+      signInAndGetCookieHeader(brandEmail, password),
+    ]);
+
+    // 3. Profile update + social account linking + duplicate-owner protection
+    const profRes = await apiJson("/api/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        username: `e2ecreator${suffix}`,
+        displayName: "E2E Creator",
+        upiId: "e2ecreator@okaxis",
+        bio: "Automated E2E verified creator",
+        isPrivateProfile: false,
+        notificationMode: "in_app_and_email",
+      }),
+    });
+    assert.equal(profRes.status, 200, `Profile update failed: ${profRes.text}`);
+
+    const ytSoc = await apiJson("/api/social-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        platform: "youtube",
+        handle: `@e2eyt${suffix}`,
+        profileUrl: `https://www.youtube.com/@e2eyt${suffix}`,
+        followersCount: 12000,
+      }),
+    });
+    assert.equal(ytSoc.status, 200, `YouTube link failed: ${ytSoc.text}`);
+
+    const igSoc = await apiJson("/api/social-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        platform: "instagram",
+        handle: `@e2eig${suffix}`,
+        profileUrl: `https://www.instagram.com/e2eig${suffix}/`,
+        followersCount: 8500,
+      }),
+    });
+    assert.equal(igSoc.status, 200, `Instagram link failed: ${igSoc.text}`);
+
+    // Duplicate handle hijack must return 409
+    const hijackRes = await apiJson("/api/social-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        platform: "instagram",
+        handle: `@e2eig${suffix}`,
+        profileUrl: `https://www.instagram.com/e2eig${suffix}/`,
+        followersCount: 999,
+      }),
+    });
+    assert.equal(hijackRes.status, 409, "Expected 409 conflict when another user claims same handle");
+
+    // 4. Brand switches to brand role, launches campaign, creates Razorpay Test order, verifies signature & funds escrow
+    const roleBrandRes = await apiJson("/api/auth/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ role: "brand" }),
+    });
+    assert.equal(roleBrandRes.status, 200, "Brand role switch failed");
+
+    const createCampRes = await apiJson("/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        title: `E2E Campaign ${suffix}`,
+        description: "End-to-end automated verification campaign for YouTube and Instagram.",
+        rewardModel: "cpm",
+        cpmInr: 100, // ₹100 per 1,000 views
+        fixedRewardInr: 0,
+        poolInr: 2000,
+        minViews: 1000,
+        maxPerSubmissionInr: 1500,
+        maxPerCreatorInr: 2000,
+        minFollowers: 1000,
+        platforms: ["youtube", "instagram"],
+        niches: ["Tech"],
+        rulesMarkdown: "- Include #ad",
+        requiredTags: ["#ad"],
+        requireDraftApproval: true,
+        destinationUrl: "https://example.com/e2e-offer",
+      }),
+    });
+    assert.equal(createCampRes.status, 200, `Campaign creation failed: ${createCampRes.text}`);
+    campaignId = createCampRes.json.campaign.id;
+    campaignSlug = createCampRes.json.campaign.slug;
+    orgId = createCampRes.json.campaign.org_id;
+
+    // Real Razorpay Test Order creation
+    const orderRes = await apiJson("/api/payments/razorpay/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ campaignId, poolInr: 2000 }),
+    });
+    assert.equal(orderRes.status, 200, `Razorpay order creation failed: ${orderRes.text}`);
+    assert.equal(orderRes.json.breakdown.totalMinor, 223600, "Expected ₹2,000 + 10% fee + 18% GST = 223600 paise");
+
+    const fakePaymentId = `pay_e2e_${suffix}`;
+    const validSig = crypto
+      .createHmac("sha256", RAZORPAY_SECRET)
+      .update(`${orderRes.json.orderId}|${fakePaymentId}`)
+      .digest("hex");
+
+    const verifyPayRes = await apiJson("/api/payments/razorpay/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        razorpay_order_id: orderRes.json.orderId,
+        razorpay_payment_id: fakePaymentId,
+        razorpay_signature: validSig,
+      }),
+    });
+    assert.equal(verifyPayRes.status, 200, `Payment verify failed: ${verifyPayRes.text}`);
+
+    // GST Invoice must render cleanly
+    const invRes = await fetch(`${BASE_URL}/brand/campaigns/${campaignId}/invoice`, {
+      headers: { Cookie: brandCookie },
+    });
+    assert.equal(invRes.status, 200, "GST Invoice page returned non-200");
+
+    // 5. Creator Bookmark, Join, Attribution Link & /r/[code] click
+    const bmRes = await apiJson(`/api/campaigns/${campaignId}/bookmark`, {
+      method: "POST",
+      headers: { Cookie: creatorCookie },
+    });
+    assert.equal(bmRes.json?.bookmarked, true, "Bookmark toggle failed");
+
+    const joinRes = await apiJson(`/api/campaigns/${campaignId}/join`, {
+      method: "POST",
+      headers: { Cookie: creatorCookie },
+    });
+    assert.equal(joinRes.status, 200, `Campaign join failed: ${joinRes.text}`);
+
+    const linkRes = await apiJson("/api/tracking-links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ campaignId }),
+    });
+    assert.equal(linkRes.status, 200, `Tracking link failed: ${linkRes.text}`);
+    const trackCode = linkRes.json.link.code;
+
+    const clickRes = await fetch(`${BASE_URL}/r/${trackCode}`, { redirect: "manual" });
+    assert.equal(clickRes.status, 302, "Short attribution redirect should return 302");
+    assert(
+      clickRes.headers.get("location")?.includes("utm_source=velo"),
+      "Redirect location missing utm_source=velo"
+    );
+
+    // 6. Upload 1x1 PNG Insights proof to Supabase Storage
+    const png1x1 = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64"
+    );
+    const fd = new FormData();
+    fd.append("file", new Blob([png1x1], { type: "image/png" }), "ig-insights.png");
+    fd.append("folder", "proofs");
+    const upRes = await fetch(`${BASE_URL}/api/upload`, {
+      method: "POST",
+      headers: { Cookie: creatorCookie },
+      body: fd,
+    });
+    const upJson = await upRes.json();
+    assert.equal(upRes.status, 200, `Storage upload failed: ${JSON.stringify(upJson)}`);
+    assert(upJson.url.includes("/velo-media/"), "Unexpected storage public URL");
+    uploadedProofPath = upJson.url.split("/velo-media/")[1];
+
+    // 7. Submit YouTube clip + duplicate block + live YouTube Data API v3 sync
+    const ytSubRes = await apiJson("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        campaignId,
+        socialAccountId: ytSoc.json.account.id,
+        platform: "youtube",
+        postUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        title: "E2E Live YouTube API Check",
+        disclosureConfirmed: true,
+      }),
+    });
+    assert.equal(ytSubRes.status, 200, `YouTube submission failed: ${ytSubRes.text}`);
+    const ytSubId = ytSubRes.json.submission.id;
+
+    const dupYtRes = await apiJson("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        campaignId,
+        socialAccountId: ytSoc.json.account.id,
+        platform: "youtube",
+        postUrl: "https://youtu.be/dQw4w9WgXcQ?si=testdup",
+        disclosureConfirmed: true,
+      }),
+    });
+    assert.equal(dupYtRes.status, 409, "Expected 409 duplicate canonical YouTube ID block");
+
+    const approveYtRes = await apiJson(`/api/submissions/${ytSubId}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ decision: "approved" }),
+    });
+    assert.equal(approveYtRes.status, 200, "Brand approval of YouTube clip failed");
+
+    const syncYtRes = await apiJson("/api/cron/sync-views", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${CRON_SECRET}`,
+      },
+      body: JSON.stringify({ submissionId: ytSubId }),
+    });
+    assert.equal(syncYtRes.status, 200, `YouTube cron sync failed: ${syncYtRes.text}`);
+    assert(syncYtRes.json.results[0].views > 1000000, "Expected live YouTube Data API viewCount > 1M");
+
+    // 8. Submit Instagram Reel with Insights Proof -> update proof -> Brand Verify Views
+    const igSubRes = await apiJson("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        campaignId,
+        socialAccountId: igSoc.json.account.id,
+        platform: "instagram",
+        postUrl: `https://www.instagram.com/reel/Ce2e${suffix}/`,
+        title: "E2E IG Reel",
+        proofScreenshotUrl: upJson.url,
+        reportedViews: 6000,
+        draftVideoUrl: "https://drive.google.com/file/d/e2edraft",
+        disclosureConfirmed: true,
+      }),
+    });
+    assert.equal(igSubRes.status, 200, `IG submission failed: ${igSubRes.text}`);
+    const igSubId = igSubRes.json.submission.id;
+
+    const proofUpdateRes = await apiJson(`/api/submissions/${igSubId}/proof`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        proofScreenshotUrl: upJson.url,
+        reportedViews: 10000,
+      }),
+    });
+    assert.equal(proofUpdateRes.status, 200, `IG proof update failed: ${proofUpdateRes.text}`);
+
+    const verifyIgRes = await apiJson(`/api/submissions/${igSubId}/verify-views`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ verifiedViews: 10000, approveIfPending: true }),
+    });
+    assert.equal(verifyIgRes.status, 200, `IG verify views failed: ${verifyIgRes.text}`);
+
+    // 9. Admin Release Hold -> Creator Withdraw INR 500 -> Admin Settle -> Ledger Balanced!
+    await apiJson("/api/auth/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ role: "admin" }),
+    });
+
+    const relRes = await apiJson("/api/admin/ledger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ action: "release_pending", userId: creatorId, amountMinor: 100000 }),
+    });
+    assert.equal(relRes.status, 200, `Pending release failed: ${relRes.text}`);
+
+    const wdRes = await apiJson("/api/wallet/withdraw", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        amountInr: 500,
+        rail: "upi",
+        destination: "e2ecreator@okaxis",
+        idempotencyKey: `wd_e2e_${suffix}`,
+      }),
+    });
+    assert.equal(wdRes.status, 200, `Creator withdrawal lock failed: ${wdRes.text}`);
+
+    const settleRes = await apiJson("/api/admin/ledger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        action: "finalize_withdrawal",
+        withdrawalId: wdRes.json.result.withdrawal_id,
+        outcome: "settled",
+      }),
+    });
+    assert.equal(settleRes.status, 200, `Admin withdrawal settle failed: ${settleRes.text}`);
+
+    // Double-entry reconciliation + Refund remaining campaign pool + Soft deletion toggle + Brand/Creator UI routes
+    const ledgerCheck = await apiJson("/api/admin/ledger", { headers: { Cookie: brandCookie } });
+    assert.equal(ledgerCheck.json?.reconciliation?.balanced, true, "Ledger debits != credits!");
+
+    const refundRes = await apiJson(`/api/brand/campaigns/${campaignId}/actions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ action: "refund_and_end" }),
+    });
+    assert.equal(refundRes.status, 200, `Brand refund_and_end failed: ${refundRes.text}`);
+
+    const delReqRes = await apiJson("/api/profile/delete-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ action: "schedule" }),
+    });
+    assert.equal(delReqRes.status, 200, "Soft deletion scheduling failed");
+
+    for (const p of [`/campaigns/${campaignSlug}`, "/my-campaigns", "/wallet", "/settings", "/brand", `/brand/campaigns/${campaignId}`, "/admin"]) {
+      const pageRes = await fetch(`${BASE_URL}${p}`, {
+        headers: { Cookie: p.startsWith("/brand") || p === "/admin" ? brandCookie : creatorCookie },
+      });
+      assert.equal(pageRes.status, 200, `Authenticated route ${p} returned ${pageRes.status}`);
+    }
+
+    console.log(
+      `ALL 18 END-TO-END LIVE FLOWS PASSED (Live YT views=${syncYtRes.json.results[0].views}, IG proof verified=10000, ledger balanced=${ledgerCheck.json.reconciliation.totalDebitsMinor} paise)`
+    );
+  } finally {
+    // Cleanup synthetic test records so Supabase stays spotless
+    if (uploadedProofPath) {
+      await admin.storage.from("velo-media").remove([uploadedProofPath]);
+    }
+    const ownerIds = [creatorId, brandId, orgId, campaignId].filter(Boolean);
+    if (ownerIds.length > 0) {
+      const { data: wallets } = await admin
+        .from("wallet_accounts")
+        .select("id")
+        .in("owner_id", ownerIds);
+      const walletIds = (wallets ?? []).map((w) => w.id);
+      if (walletIds.length > 0) {
+        const { data: entries } = await admin
+          .from("ledger_entries")
+          .select("tx_id")
+          .in("wallet_account_id", walletIds);
+        const txIds = [...new Set((entries ?? []).map((e) => e.tx_id))];
+        if (txIds.length > 0) {
+          // Delete ALL entries belonging to these transactions (including platform revenue leg)
+          await admin.from("ledger_entries").delete().in("tx_id", txIds);
+          await admin.from("ledger_transactions").delete().in("id", txIds);
+        }
+        await admin.from("wallet_accounts").delete().in("id", walletIds);
+      }
+      // Re-sync platform revenue wallet balance cleanly from remaining ledger entries
+      const { data: platWallet } = await admin
+        .from("wallet_accounts")
+        .select("id")
+        .eq("owner_type", "platform")
+        .maybeSingle();
+      if (platWallet) {
+        const { data: platEntries } = await admin
+          .from("ledger_entries")
+          .select("direction, amount_minor")
+          .eq("wallet_account_id", platWallet.id);
+        const bal = (platEntries ?? []).reduce(
+          (sum, e) => sum + (e.direction === "credit" ? Number(e.amount_minor) : -Number(e.amount_minor)),
+          0
+        );
+        await admin.from("wallet_accounts").update({ balance_minor: bal }).eq("id", platWallet.id);
+      }
+    }
+    if (creatorId) await admin.from("audit_logs").delete().eq("actor_id", creatorId);
+    if (brandId) await admin.from("audit_logs").delete().eq("actor_id", brandId);
+    if (campaignId) await admin.from("payment_orders").delete().eq("campaign_id", campaignId);
+    if (campaignId) await admin.from("campaigns").delete().eq("id", campaignId);
+    if (orgId) await admin.from("organizations").delete().eq("id", orgId);
+    if (creatorId) await admin.auth.admin.deleteUser(creatorId);
+    if (brandId) await admin.auth.admin.deleteUser(brandId);
+    console.log("Cleaned up all E2E test users, storage proofs, campaigns, and ledger entries.");
+  }
+}
+
+run().catch((err) => {
+  console.error("E2E VERIFICATION FAILED:", err);
+  process.exit(1);
+});
