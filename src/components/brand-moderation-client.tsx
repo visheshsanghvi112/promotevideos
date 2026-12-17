@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, RefreshCw, X } from "lucide-react";
+import { ArrowLeft, Check, FileText, Pause, Play, RefreshCw, RotateCcw, UserPlus, X } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
 export function BrandModerationClient({
   campaign,
+  hasPaidInvoice,
   razorpayReady,
   submissions,
+  openAppeals,
 }: {
   campaign: {
     id: string;
@@ -22,6 +24,7 @@ export function BrandModerationClient({
     remainingPoolMinor: number;
     accruedMinor: number;
   };
+  hasPaidInvoice: boolean;
   razorpayReady: boolean;
   submissions: {
     id: string;
@@ -35,11 +38,29 @@ export function BrandModerationClient({
     creatorUsername: string;
     socialHandle: string;
   }[];
+  openAppeals: {
+    id: string;
+    submissionId: string;
+    reason: string;
+    creatorUsername: string;
+    postUrl: string;
+  }[];
 }) {
   const router = useRouter();
   const [denyReasons, setDenyReasons] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fundingPoolInr, setFundingPoolInr] = useState("5000");
+  const [inviteTarget, setInviteTarget] = useState("");
+  const [inviteRole, setInviteRole] = useState<"reviewer" | "manager" | "finance">("reviewer");
+
+  const totalViews = submissions.reduce((sum, s) => sum + s.currentViews, 0);
+  const approvedCount = submissions.filter((s) =>
+    ["approved", "tracking", "completed"].includes(s.status)
+  ).length;
+  const approvalRate =
+    submissions.length > 0 ? Math.round((approvedCount / submissions.length) * 100) : 0;
+  const effectiveCpmMinor =
+    totalViews > 0 ? Math.round((campaign.accruedMinor * 1000) / totalViews) : 0;
 
   async function moderate(submissionId: string, decision: "approved" | "denied") {
     const reason = denyReasons[submissionId] ?? "";
@@ -63,6 +84,29 @@ export function BrandModerationClient({
       router.refresh();
     } catch {
       toast.error("Moderation failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function runBrandAction(payload: Record<string, unknown>, busyKey: string, okMsg: string) {
+    setBusyId(busyKey);
+    try {
+      const res = await fetch(`/api/brand/campaigns/${campaign.id}/actions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Action failed");
+        return;
+      }
+      toast.success(okMsg);
+      setInviteTarget("");
+      router.refresh();
+    } catch {
+      toast.error("Action failed");
     } finally {
       setBusyId(null);
     }
@@ -161,20 +205,138 @@ export function BrandModerationClient({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {hasPaidInvoice && (
+            <Link href={`/brand/campaigns/${campaign.id}/invoice`}>
+              <Button size="sm" variant="outline">
+                <FileText className="h-3.5 w-3.5" />
+                GST Invoice
+              </Button>
+            </Link>
+          )}
+          {campaign.status === "active" && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busyId === "pause"}
+              onClick={() => runBrandAction({ action: "pause" }, "pause", "Campaign paused")}
+            >
+              <Pause className="h-3.5 w-3.5" />
+              Pause
+            </Button>
+          )}
+          {campaign.status === "paused" && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busyId === "resume"}
+              onClick={() => runBrandAction({ action: "resume" }, "resume", "Campaign resumed")}
+            >
+              <Play className="h-3.5 w-3.5" />
+              Resume
+            </Button>
+          )}
+          {["active", "paused"].includes(campaign.status) && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busyId === "refund"}
+              onClick={() =>
+                runBrandAction(
+                  { action: "refund_and_end" },
+                  "refund",
+                  "Campaign completed and unspent pool returned to brand credit."
+                )
+              }
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              End &amp; Refund Unspent
+            </Button>
+          )}
           <input
             type="number"
             min={500}
             value={fundingPoolInr}
             onChange={(e) => setFundingPoolInr(e.target.value)}
-            className="h-9 w-28 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-sm tabular-nums"
+            className="h-8 w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs tabular-nums"
           />
           <Button size="sm" onClick={fundWithRazorpay}>
-            {campaign.status === "pending_funding" ? "Fund & Activate (Test)" : "Top Up Escrow (Test)"}
+            {campaign.status === "pending_funding" ? "Fund & Activate" : "Top Up Escrow"}
           </Button>
         </div>
       </div>
 
+      {/* Brand ROI Analytics Strip */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
+        <Card className="p-4">
+          <span className="text-xs text-[var(--text-secondary)]">Total Verified Views</span>
+          <p className="mt-1 text-xl font-semibold">{formatCompactNumber(totalViews)}</p>
+        </Card>
+        <Card className="p-4">
+          <span className="text-xs text-[var(--text-secondary)]">Effective CPM</span>
+          <p className="mt-1 text-xl font-semibold">{formatMoney(effectiveCpmMinor, "INR")}</p>
+        </Card>
+        <Card className="p-4">
+          <span className="text-xs text-[var(--text-secondary)]">Approval Rate</span>
+          <p className="mt-1 text-xl font-semibold">{approvalRate}%</p>
+        </Card>
+        <Card className="p-4">
+          <span className="text-xs text-[var(--text-secondary)]">Total Spend</span>
+          <p className="mt-1 text-xl font-semibold">{formatMoney(campaign.accruedMinor, "INR")}</p>
+        </Card>
+      </div>
+
+      {/* Open Appeals Queue */}
+      {openAppeals.length > 0 && (
+        <Card className="p-6">
+          <h2 className="mb-3 text-base font-semibold">Open Creator Appeals ({openAppeals.length})</h2>
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {openAppeals.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <span className="font-semibold">@{a.creatorUsername}</span>{" "}
+                  <a href={a.postUrl} target="_blank" rel="noreferrer" className="text-xs text-[var(--accent)] hover:underline">
+                    View clip
+                  </a>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">&ldquo;{a.reason}&rdquo;</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busyId === a.id}
+                    onClick={() =>
+                      runBrandAction(
+                        { action: "review_appeal", appealId: a.id, decision: "approved_overturned" },
+                        a.id,
+                        "Appeal approved — clip moved to Approved."
+                      )
+                    }
+                  >
+                    Overturn &amp; Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busyId === a.id}
+                    onClick={() =>
+                      runBrandAction(
+                        { action: "review_appeal", appealId: a.id, decision: "upheld" },
+                        a.id,
+                        "Denial upheld."
+                      )
+                    }
+                  >
+                    Uphold Denial
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Submission Moderation Inbox */}
       <Card className="p-6">
         <h2 className="mb-4 text-base font-semibold">Submission Moderation Inbox ({submissions.length})</h2>
         {submissions.length === 0 ? (
@@ -191,7 +353,7 @@ export function BrandModerationClient({
                       tone={
                         s.status === "approved" || s.status === "tracking"
                           ? "positive"
-                          : s.status === "denied"
+                          : s.status === "denied" || s.status === "clawed_back"
                           ? "danger"
                           : "warning"
                       }
@@ -259,6 +421,45 @@ export function BrandModerationClient({
             ))}
           </div>
         )}
+      </Card>
+
+      {/* Invite Brand Team Member */}
+      <Card className="p-6">
+        <h2 className="mb-1 text-base font-semibold">Team Access</h2>
+        <p className="mb-4 text-xs text-[var(--text-secondary)]">
+          Invite another registered Velo user by username or email to review clips or manage billing.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <input
+            value={inviteTarget}
+            onChange={(e) => setInviteTarget(e.target.value)}
+            placeholder="teammate@company.com or username"
+            className="h-9 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
+          />
+          <select
+            value={inviteRole}
+            onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
+            className="h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
+          >
+            <option value="reviewer">Reviewer</option>
+            <option value="manager">Manager</option>
+            <option value="finance">Finance</option>
+          </select>
+          <Button
+            size="sm"
+            disabled={!inviteTarget.trim() || busyId === "invite"}
+            onClick={() =>
+              runBrandAction(
+                { action: "invite_member", usernameOrEmail: inviteTarget, memberRole: inviteRole },
+                "invite",
+                "Team member added to brand workspace."
+              )
+            }
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Invite member
+          </Button>
+        </div>
       </Card>
     </div>
   );

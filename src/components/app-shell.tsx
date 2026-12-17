@@ -6,9 +6,11 @@ import { useState } from "react";
 import {
   Bell,
   Briefcase,
+  CheckCheck,
   Compass,
   FolderKanban,
   Home,
+  LogOut,
   Menu,
   Moon,
   Plus,
@@ -16,9 +18,9 @@ import {
   ShieldCheck,
   Sun,
   Trophy,
+  Users,
   Wallet,
   X,
-  LogOut,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { ViewerSession } from "@/lib/data-service";
@@ -26,7 +28,16 @@ import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { useTheme } from "./theme-provider";
 import { Button, cn } from "./ui/button";
-import { Badge } from "./ui/card";
+import { Badge, Card } from "./ui/card";
+
+interface NotificationRow {
+  id: string;
+  title: string;
+  body: string;
+  href: string | null;
+  is_read: boolean;
+  created_at: string;
+}
 
 export function AppShell({
   session,
@@ -41,11 +52,18 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
 
+  // Notifications drawer state
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifs, setNotifs] = useState<NotificationRow[]>([]);
+  const [unreadCount, setUnreadCount] = useState(session.unreadNotifications);
+  const [loadingNotifs, setLoadingNotifs] = useState(false);
+
   const activeRole = session.user?.role ?? "creator";
 
   const navItems = [
     { href: "/", label: "Home", icon: Home, show: true },
     { href: "/campaigns", label: "Marketplace", icon: Compass, show: true },
+    { href: "/users", label: "Creators", icon: Users, show: true },
     { href: "/my-campaigns", label: "My Campaigns", icon: FolderKanban, show: activeRole === "creator" || !session.user },
     { href: "/wallet", label: "Wallet", icon: Wallet, show: activeRole === "creator" || !session.user },
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy, show: true },
@@ -53,6 +71,35 @@ export function AppShell({
     { href: "/admin", label: "Admin Ops", icon: ShieldCheck, show: activeRole === "admin" || Boolean(session.user) },
     { href: "/settings", label: "Settings", icon: Settings, show: Boolean(session.user) },
   ].filter((item) => item.show);
+
+  async function toggleNotifications() {
+    const next = !notifOpen;
+    setNotifOpen(next);
+    if (next && session.user) {
+      setLoadingNotifs(true);
+      try {
+        const res = await fetch("/api/notifications");
+        if (res.ok) {
+          const data = await res.json();
+          setNotifs(data.notifications ?? []);
+          setUnreadCount(data.unreadCount ?? 0);
+        }
+      } finally {
+        setLoadingNotifs(false);
+      }
+    }
+  }
+
+  async function markAllRead() {
+    await fetch("/api/notifications", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    setNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+    router.refresh();
+  }
 
   async function handleRoleSwitch(role: "creator" | "brand" | "admin") {
     if (!session.user) {
@@ -116,7 +163,7 @@ export function AppShell({
             </Badge>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="relative flex items-center gap-2">
             {session.user && (
               <div className="hidden items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:flex">
                 {(["creator", "brand", "admin"] as const).map((r) => (
@@ -156,16 +203,63 @@ export function AppShell({
                   <Wallet className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {formatMoney(session.wallet.availableMinor, "INR")}
                 </Link>
-                <Link
-                  href="/settings"
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  aria-label="Notifications & settings"
+
+                <button
+                  type="button"
+                  onClick={toggleNotifications}
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  aria-label="Notifications"
                 >
                   <Bell className="h-4 w-4" />
-                  {session.unreadNotifications > 0 && (
+                  {unreadCount > 0 && (
                     <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--accent)]" />
                   )}
-                </Link>
+                </button>
+
+                {notifOpen && (
+                  <Card className="absolute right-0 top-12 z-50 w-80 p-4 shadow-xl">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-sm font-semibold">Notifications</span>
+                      <button
+                        type="button"
+                        onClick={markAllRead}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Mark all read
+                      </button>
+                    </div>
+                    {loadingNotifs ? (
+                      <p className="py-4 text-center text-xs text-[var(--text-secondary)]">Loading...</p>
+                    ) : notifs.length === 0 ? (
+                      <p className="py-4 text-center text-xs text-[var(--text-secondary)]">
+                        You&apos;re all caught up.
+                      </p>
+                    ) : (
+                      <div className="max-h-72 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+                        {notifs.map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.href ?? "/my-campaigns"}
+                            onClick={() => setNotifOpen(false)}
+                            className="block py-2.5 text-xs hover:opacity-80"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                {n.title}
+                              </span>
+                              {!n.is_read && (
+                                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[var(--text-secondary)]">{n.body}</p>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                )}
+
                 <Link href="/brand/new" className="hidden sm:inline-flex">
                   <Button size="sm" variant="primary">
                     <Plus className="h-3.5 w-3.5" />
@@ -216,9 +310,7 @@ export function AppShell({
             {navItems.map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
+                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}

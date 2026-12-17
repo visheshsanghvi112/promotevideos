@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Link2 } from "lucide-react";
 import type { ViewerSession } from "@/lib/data-service";
 import { formatCompactNumber } from "@/lib/format";
+import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -29,6 +30,7 @@ export function SettingsClient({
   // Profile state
   const [username, setUsername] = useState(user.username);
   const [displayName, setDisplayName] = useState(user.displayName);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl);
   const [bio, setBio] = useState(user.bio);
   const [telegramHandle, setTelegramHandle] = useState(user.telegramHandle ?? "");
   const [upiId, setUpiId] = useState(user.upiId ?? "");
@@ -53,6 +55,7 @@ export function SettingsClient({
         body: JSON.stringify({
           username,
           displayName,
+          avatarUrl,
           bio,
           telegramHandle: telegramHandle || null,
           upiId: upiId || null,
@@ -196,6 +199,17 @@ export function SettingsClient({
       <Card className="p-6">
         <h2 className="mb-4 text-base font-semibold">Profile, Payout &amp; Privacy</h2>
         <form onSubmit={handleSaveProfile} className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <FileUploadField
+              label="Creator Avatar"
+              hint="PNG / JPG / WebP up to 10 MB"
+              folder="avatars"
+              accept="image/png,image/jpeg,image/webp"
+              valueUrl={avatarUrl}
+              valueName="Profile avatar"
+              onUploaded={(url) => setAvatarUrl(url)}
+            />
+          </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">Username</label>
             <input

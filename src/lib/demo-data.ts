@@ -20,6 +20,7 @@ export interface CampaignDTO {
   languages: string[];
   rulesMarkdown: string;
   requiredTags: string[];
+  assetLinks?: { name: string; url: string }[];
   fundedPoolMinor: number;
   accruedMinor: number;
   remainingPoolMinor: number;

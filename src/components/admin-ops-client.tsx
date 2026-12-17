@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
@@ -13,6 +13,8 @@ export function AdminOpsClient({
   reconciliation,
   withdrawals,
   pendingBalances,
+  fraudFlags,
+  auditLogs,
 }: {
   isAdminRole: boolean;
   reconciliation: {
@@ -33,6 +35,22 @@ export function AdminOpsClient({
     userId: string;
     username: string;
     balanceMinor: number;
+  }[];
+  fraudFlags: {
+    id: string;
+    entity_type: string;
+    entity_id: string;
+    risk_score: number;
+    reason_codes: string[];
+    status: string;
+    created_at: string;
+  }[];
+  auditLogs: {
+    id: string;
+    action: string;
+    entity_type: string;
+    entity_id: string | null;
+    created_at: string;
   }[];
 }) {
   const router = useRouter();
@@ -85,18 +103,29 @@ export function AdminOpsClient({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Admin Operations &amp; Ledger</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Double-entry invariant monitoring, hold releases, and withdrawal settlement testing.
+            Double-entry invariant monitoring, hold releases, fraud clawbacks, and withdrawal settlement.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={syncAll} disabled={busy === "sync_all"}>
-          <RefreshCw className="h-3.5 w-3.5" />
-          Run Global View Sync
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!isAdminRole || busy === "scan_fraud"}
+            onClick={() => runAction({ action: "scan_fraud" }, "scan_fraud", "Anomaly scan complete.")}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" />
+            Run Anomaly Scan
+          </Button>
+          <Button variant="outline" size="sm" onClick={syncAll} disabled={busy === "sync_all"}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Run Global View Sync
+          </Button>
+        </div>
       </div>
 
       {!isAdminRole && (
         <Card className="border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] p-4 text-xs text-[var(--status-warning)]">
-          Switch the top-bar workspace toggle to <strong>Admin</strong> to execute hold releases and withdrawal settlements.
+          Switch the top-bar workspace toggle to <strong>Admin</strong> to execute hold releases, fraud clawbacks, and withdrawal settlements.
         </Card>
       )}
 
@@ -230,6 +259,100 @@ export function AdminOpsClient({
                     </>
                   )}
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Fraud Review Queue */}
+      <Card className="p-6">
+        <h2 className="mb-4 text-base font-semibold">Fraud &amp; Anomaly Queue ({fraudFlags.length})</h2>
+        {fraudFlags.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">
+            No flagged submissions. Run Anomaly Scan to check engagement outliers (&ge;10k views with &lt;0.5% engagement).
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {fraudFlags.map((f) => (
+              <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div>
+                  <span className="font-semibold">
+                    {f.entity_type} · {f.entity_id.slice(0, 8)}
+                  </span>
+                  <span className="ml-2 text-xs text-[var(--text-secondary)]">
+                    Score {f.risk_score}/100 · {f.reason_codes.join(", ")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge
+                    tone={
+                      f.status === "cleared"
+                        ? "positive"
+                        : f.status === "confirmed_abuse"
+                        ? "danger"
+                        : "warning"
+                    }
+                  >
+                    {f.status.replace("_", " ")}
+                  </Badge>
+                  {f.status === "open" && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!isAdminRole || busy === f.id}
+                        onClick={() =>
+                          runAction(
+                            { action: "resolve_fraud", flagId: f.id, decision: "cleared" },
+                            f.id,
+                            "Cleared false positive."
+                          )
+                        }
+                      >
+                        Clear
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        disabled={!isAdminRole || busy === f.id}
+                        onClick={() =>
+                          runAction(
+                            {
+                              action: "resolve_fraud",
+                              flagId: f.id,
+                              decision: "confirmed_abuse",
+                              notes: "Confirmed bot/inorganic views",
+                            },
+                            f.id,
+                            "Confirmed abuse — earnings clawed back to escrow."
+                          )
+                        }
+                      >
+                        Clawback Earnings
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Recent Audit Logs */}
+      <Card className="p-6">
+        <h2 className="mb-3 text-base font-semibold">Recent Audit Trail</h2>
+        {auditLogs.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">No audit events recorded yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)] text-xs">
+            {auditLogs.map((log) => (
+              <div key={log.id} className="flex items-center justify-between py-2">
+                <span className="font-mono font-medium">{log.action}</span>
+                <span className="text-[var(--text-secondary)]">
+                  {log.entity_type} · {new Date(log.created_at).toLocaleString("en-IN")}
+                </span>
               </div>
             ))}
           </div>

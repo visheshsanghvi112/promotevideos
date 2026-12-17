@@ -47,6 +47,7 @@ export default async function WalletPage() {
         </Card>
       ) : (
         <WalletClient
+          username={session.user.username}
           wallet={session.wallet}
           defaultUpi={session.user.upiId ?? ""}
           withdrawals={withdrawals}

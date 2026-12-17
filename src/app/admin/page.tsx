@@ -15,7 +15,9 @@ export default async function AdminPage() {
     return (
       <AppShell session={session}>
         <Card className="p-8 text-center">
-          <p className="text-sm font-medium">Sign in and switch to the Admin workspace to inspect ledger reconciliation.</p>
+          <p className="text-sm font-medium">
+            Sign in and switch to the Admin workspace to inspect ledger reconciliation.
+          </p>
           <Link href="/auth" className="mt-4 inline-block">
             <Button>Sign in</Button>
           </Link>
@@ -35,22 +37,45 @@ export default async function AdminPage() {
     username: string;
   }[] = [];
   let pendingBalances: { userId: string; username: string; balanceMinor: number }[] = [];
+  let fraudFlags: {
+    id: string;
+    entity_type: string;
+    entity_id: string;
+    risk_score: number;
+    reason_codes: string[];
+    status: string;
+    created_at: string;
+  }[] = [];
+  let auditLogs: {
+    id: string;
+    action: string;
+    entity_type: string;
+    entity_id: string | null;
+    created_at: string;
+  }[] = [];
 
   if (admin) {
-    const [{ data: entries }, { data: wds }, { data: pends }] = await Promise.all([
-      admin.from("ledger_entries").select("direction, amount_minor"),
-      admin
-        .from("withdrawal_requests")
-        .select("id, amount_minor, rail, destination_masked, status, profiles(username)")
-        .order("created_at", { ascending: false })
-        .limit(30),
-      admin
-        .from("wallet_accounts")
-        .select("owner_id, balance_minor, profiles:owner_id(username)")
-        .eq("owner_type", "user")
-        .eq("bucket", "pending")
-        .gt("balance_minor", 0),
-    ]);
+    const [{ data: entries }, { data: wds }, { data: pends }, { data: flags }, { data: logs }] =
+      await Promise.all([
+        admin.from("ledger_entries").select("direction, amount_minor"),
+        admin
+          .from("withdrawal_requests")
+          .select("id, amount_minor, rail, destination_masked, status, profiles(username)")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        admin
+          .from("wallet_accounts")
+          .select("owner_id, balance_minor, profiles:owner_id(username)")
+          .eq("owner_type", "user")
+          .eq("bucket", "pending")
+          .gt("balance_minor", 0),
+        admin.from("fraud_flags").select("*").order("created_at", { ascending: false }).limit(20),
+        admin
+          .from("audit_logs")
+          .select("id, action, entity_type, entity_id, created_at")
+          .order("created_at", { ascending: false })
+          .limit(20),
+      ]);
 
     let debits = 0;
     let credits = 0;
@@ -85,6 +110,9 @@ export default async function AdminPage() {
         balanceMinor: Number(p.balance_minor ?? 0),
       };
     });
+
+    fraudFlags = flags ?? [];
+    auditLogs = logs ?? [];
   }
 
   return (
@@ -94,6 +122,8 @@ export default async function AdminPage() {
         reconciliation={reconciliation}
         withdrawals={withdrawals}
         pendingBalances={pendingBalances}
+        fraudFlags={fraudFlags}
+        auditLogs={auditLogs}
       />
     </AppShell>
   );

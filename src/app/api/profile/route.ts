@@ -9,6 +9,7 @@ const UpdateProfileSchema = z.object({
     .max(32)
     .regex(/^[a-zA-Z0-9_-]+$/),
   displayName: z.string().min(1).max(80),
+  avatarUrl: z.string().url().optional().nullable(),
   bio: z.string().max(400).default(""),
   telegramHandle: z.string().max(64).optional().nullable(),
   upiId: z.string().max(100).optional().nullable(),
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
     .update({
       username: parsed.data.username.toLowerCase(),
       display_name: parsed.data.displayName,
+      avatar_url: parsed.data.avatarUrl ?? null,
       bio: parsed.data.bio,
       telegram_handle: parsed.data.telegramHandle || null,
       upi_id: parsed.data.upiId || null,

@@ -6,6 +6,10 @@ import { listPublicCampaigns } from "@/lib/data-service";
 const CreateCampaignSchema = z.object({
   title: z.string().min(4).max(120),
   description: z.string().min(10).max(2000),
+  coverUrl: z.string().url().optional().nullable(),
+  assetLinks: z
+    .array(z.object({ name: z.string().min(1), url: z.string().url() }))
+    .default([]),
   rewardModel: z.enum(["cpm", "fixed", "hybrid"]).default("cpm"),
   cpmInr: z.number().min(0).max(50000).default(150),
   fixedRewardInr: z.number().min(0).max(500000).default(0),
@@ -95,6 +99,8 @@ export async function POST(req: Request) {
       slug,
       title: input.title,
       description: input.description,
+      cover_url: input.coverUrl ?? null,
+      asset_links: input.assetLinks,
       status: "pending_funding",
       visibility: "public",
       reward_model: input.rewardModel,

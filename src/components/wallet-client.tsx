@@ -3,16 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDownToLine, CheckCircle2, Clock, Lock, ShieldAlert } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Clock, Lock, Share2, ShieldAlert } from "lucide-react";
 import { formatMoney } from "@/lib/format";
+import { RevenueCardModal } from "./revenue-card-modal";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
 export function WalletClient({
+  username,
   wallet,
   defaultUpi,
   withdrawals,
 }: {
+  username: string;
   wallet: {
     currency: "INR";
     availableMinor: number;
@@ -33,6 +36,7 @@ export function WalletClient({
 }) {
   const router = useRouter();
   const [showWithdraw, setShowWithdraw] = useState(false);
+  const [showShareCard, setShowShareCard] = useState(false);
   const [rail, setRail] = useState<"upi" | "bank_imps" | "usdc_test">("upi");
   const [destination, setDestination] = useState(defaultUpi);
   const [amountInr, setAmountInr] = useState("500");
@@ -83,11 +87,17 @@ export function WalletClient({
             Segregated integer-minor-unit balances backed by PostgreSQL double-entry ledger.
           </p>
         </div>
-        {/* Always clickable so creators can inspect minimum ₹500 threshold & rails even at ₹0 */}
-        <Button variant="primary" onClick={() => setShowWithdraw(!showWithdraw)}>
-          <ArrowDownToLine className="h-4 w-4" />
-          Withdraw funds
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setShowShareCard(true)}>
+            <Share2 className="h-4 w-4" />
+            Revenue Card
+          </Button>
+          {/* Always clickable so creators can inspect minimum ₹500 threshold & rails even at ₹0 */}
+          <Button variant="primary" onClick={() => setShowWithdraw(!showWithdraw)}>
+            <ArrowDownToLine className="h-4 w-4" />
+            Withdraw funds
+          </Button>
+        </div>
       </div>
 
       {/* 4 Segregated Balance Cards */}
@@ -253,6 +263,14 @@ export function WalletClient({
           </div>
         )}
       </Card>
+
+      <RevenueCardModal
+        open={showShareCard}
+        onClose={() => setShowShareCard(false)}
+        username={username}
+        lifetimeMinor={wallet.availableMinor + wallet.pendingMinor + wallet.clearingMinor}
+        availableMinor={wallet.availableMinor}
+      />
     </div>
   );
 }

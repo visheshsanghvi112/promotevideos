@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CreditCard, ShieldCheck } from "lucide-react";
 import { formatMoney } from "@/lib/format";
+import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -32,6 +33,9 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [assetUrl, setAssetUrl] = useState<string | null>(null);
+  const [assetName, setAssetName] = useState<string>("Brand Assets Pack");
   const [rewardModel, setRewardModel] = useState<"cpm" | "fixed" | "hybrid">("cpm");
   const [cpmInr, setCpmInr] = useState("150");
   const [fixedRewardInr, setFixedRewardInr] = useState("0");
@@ -69,6 +73,8 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
         body: JSON.stringify({
           title,
           description,
+          coverUrl,
+          assetLinks: assetUrl ? [{ name: assetName, url: assetUrl }] : [],
           rewardModel,
           cpmInr: Number(cpmInr || 0),
           fixedRewardInr: Number(fixedRewardInr || 0),
@@ -363,6 +369,30 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
               value={rulesMarkdown}
               onChange={(e) => setRulesMarkdown(e.target.value)}
               className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FileUploadField
+              label="Campaign Cover Image"
+              hint="PNG / JPG / WebP"
+              folder="covers"
+              accept="image/png,image/jpeg,image/webp"
+              valueUrl={coverUrl}
+              valueName="Cover image"
+              onUploaded={(url) => setCoverUrl(url)}
+            />
+            <FileUploadField
+              label="Brand Guidelines / Asset Pack"
+              hint="ZIP or PDF up to 10 MB"
+              folder="assets"
+              accept="application/pdf,application/zip,application/x-zip-compressed"
+              valueUrl={assetUrl}
+              valueName={assetName}
+              onUploaded={(url, name) => {
+                setAssetUrl(url);
+                if (name) setAssetName(name);
+              }}
             />
           </div>
         </Card>

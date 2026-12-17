@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { BrandModerationClient } from "@/components/brand-moderation-client";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { getViewerSession } from "@/lib/data-service";
 import { createAdminSupabase } from "@/lib/supabase/server";
 
@@ -33,18 +33,33 @@ export default async function BrandCampaignManagePage({
   const admin = createAdminSupabase();
   if (!admin) notFound();
 
-  const [{ data: campaign }, { data: submissions }] = await Promise.all([
-    admin
-      .from("campaigns")
-      .select("*, campaign_budgets(funded_pool_minor, remaining_pool_minor, accrued_minor)")
-      .eq("id", id)
-      .single(),
-    admin
-      .from("content_submissions")
-      .select("id, platform, post_url, title, status, current_views, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)")
-      .eq("campaign_id", id)
-      .order("created_at", { ascending: false }),
-  ]);
+  const [{ data: campaign }, { data: submissions }, { data: appeals }, { data: paidOrders }] =
+    await Promise.all([
+      admin
+        .from("campaigns")
+        .select("*, campaign_budgets(funded_pool_minor, remaining_pool_minor, accrued_minor)")
+        .eq("id", id)
+        .single(),
+      admin
+        .from("content_submissions")
+        .select(
+          "id, platform, post_url, title, status, current_views, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
+        )
+        .eq("campaign_id", id)
+        .order("created_at", { ascending: false }),
+      admin
+        .from("submission_appeals")
+        .select("id, submission_id, reason, status, created_at, profiles!submission_appeals_user_id_fkey(username), content_submissions!inner(campaign_id, post_url)")
+        .eq("content_submissions.campaign_id", id)
+        .eq("status", "open")
+        .order("created_at", { ascending: false }),
+      admin
+        .from("payment_orders")
+        .select("id")
+        .eq("campaign_id", id)
+        .eq("status", "paid")
+        .limit(1),
+    ]);
 
   if (!campaign) notFound();
 
@@ -63,6 +78,7 @@ export default async function BrandCampaignManagePage({
           remainingPoolMinor: Number(budget?.remaining_pool_minor ?? 0),
           accruedMinor: Number(budget?.accrued_minor ?? 0),
         }}
+        hasPaidInvoice={(paidOrders ?? []).length > 0}
         razorpayReady={session.envStatus.razorpayTest}
         submissions={(submissions ?? []).map((s) => {
           const prof = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles;
@@ -78,6 +94,19 @@ export default async function BrandCampaignManagePage({
             rejectionReason: s.rejection_reason,
             creatorUsername: prof?.username ?? "creator",
             socialHandle: soc?.handle ?? "@page",
+          };
+        })}
+        openAppeals={(appeals ?? []).map((a) => {
+          const prof = Array.isArray(a.profiles) ? a.profiles[0] : a.profiles;
+          const sub = Array.isArray(a.content_submissions)
+            ? a.content_submissions[0]
+            : a.content_submissions;
+          return {
+            id: a.id,
+            submissionId: a.submission_id,
+            reason: a.reason,
+            creatorUsername: prof?.username ?? "creator",
+            postUrl: sub?.post_url ?? "",
           };
         })}
       />

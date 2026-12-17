@@ -11,6 +11,7 @@ export interface ViewerSession {
     username: string;
     displayName: string;
     role: "creator" | "brand" | "admin";
+    avatarUrl: string | null;
     bio: string;
     telegramHandle: string | null;
     upiId: string | null;
@@ -99,6 +100,7 @@ export async function getViewerSession(): Promise<ViewerSession> {
       username: profile?.username ?? user.email?.split("@")[0] ?? "creator",
       displayName: profile?.display_name ?? profile?.username ?? "Creator",
       role: (profile?.role as "creator" | "brand" | "admin") ?? "creator",
+      avatarUrl: profile?.avatar_url ?? null,
       bio: profile?.bio ?? "",
       telegramHandle: profile?.telegram_handle ?? null,
       upiId: profile?.upi_id ?? null,
@@ -199,6 +201,7 @@ export async function listPublicCampaigns(): Promise<CampaignDTO[]> {
       languages: r.languages ?? [],
       rulesMarkdown: r.rules_markdown ?? "",
       requiredTags: r.required_tags ?? [],
+      assetLinks: Array.isArray(r.asset_links) ? r.asset_links : [],
       fundedPoolMinor: Number(budget?.funded_pool_minor ?? 0),
       accruedMinor: Number(budget?.accrued_minor ?? 0),
       remainingPoolMinor: Number(budget?.remaining_pool_minor ?? 0),

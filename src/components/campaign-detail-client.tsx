@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, Eye, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, Eye, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
 import type { CampaignDTO } from "@/lib/demo-data";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { Button, cn } from "./ui/button";
@@ -48,6 +48,8 @@ export function CampaignDetailClient({
   const [title, setTitle] = useState("");
   const [disclosure, setDisclosure] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [appealingId, setAppealingId] = useState<string | null>(null);
+  const [appealReasons, setAppealReasons] = useState<Record<string, string>>({});
 
   const spentPct =
     campaign.fundedPoolMinor > 0
@@ -115,6 +117,33 @@ export function CampaignDetailClient({
       toast.error("Submission error");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleAppeal(submissionId: string) {
+    const reason = (appealReasons[submissionId] ?? "").trim();
+    if (reason.length < 10) {
+      toast.error("Provide at least 10 characters explaining why this clip meets the brief.");
+      return;
+    }
+    setAppealingId(submissionId);
+    try {
+      const res = await fetch(`/api/submissions/${submissionId}/appeal`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Appeal failed");
+        return;
+      }
+      toast.success("Appeal submitted to brand reviewers.");
+      setAppealReasons((prev) => ({ ...prev, [submissionId]: "" }));
+    } catch {
+      toast.error("Appeal failed");
+    } finally {
+      setAppealingId(null);
     }
   }
 
@@ -283,41 +312,64 @@ export function CampaignDetailClient({
                   <h2 className="mb-3 text-base font-semibold">Your Submissions</h2>
                   <div className="divide-y divide-[var(--border-hairline)]">
                     {mySubmissions.map((s) => (
-                      <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-                        <div>
-                          <a
-                            href={s.post_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-medium text-[var(--accent)] hover:underline"
-                          >
-                            {s.post_url}
-                          </a>
-                          {s.rejection_reason && (
-                            <p className="mt-0.5 text-xs text-[var(--status-danger)]">
-                              Reason: {s.rejection_reason}
-                            </p>
-                          )}
+                      <div key={s.id} className="space-y-2 py-3 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <a
+                              href={s.post_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-[var(--accent)] hover:underline"
+                            >
+                              {s.post_url}
+                            </a>
+                            {s.rejection_reason && (
+                              <p className="mt-0.5 text-xs text-[var(--status-danger)]">
+                                Reason: {s.rejection_reason}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3 tabular-nums">
+                            <span className="text-xs text-[var(--text-secondary)]">
+                              {formatCompactNumber(s.current_views)} views
+                            </span>
+                            <span className="font-semibold">
+                              {formatMoney(s.accrued_minor, campaign.currency)}
+                            </span>
+                            <Badge
+                              tone={
+                                s.status === "approved" || s.status === "tracking"
+                                  ? "positive"
+                                  : s.status === "denied"
+                                  ? "danger"
+                                  : "warning"
+                              }
+                            >
+                              {s.status.replace("_", " ")}
+                            </Badge>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-3 tabular-nums">
-                          <span className="text-xs text-[var(--text-secondary)]">
-                            {formatCompactNumber(s.current_views)} views
-                          </span>
-                          <span className="font-semibold">
-                            {formatMoney(s.accrued_minor, campaign.currency)}
-                          </span>
-                          <Badge
-                            tone={
-                              s.status === "approved" || s.status === "tracking"
-                                ? "positive"
-                                : s.status === "denied"
-                                ? "danger"
-                                : "warning"
-                            }
-                          >
-                            {s.status.replace("_", " ")}
-                          </Badge>
-                        </div>
+
+                        {s.status === "denied" && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <input
+                              value={appealReasons[s.id] ?? ""}
+                              onChange={(e) =>
+                                setAppealReasons((prev) => ({ ...prev, [s.id]: e.target.value }))
+                              }
+                              placeholder="Explain why this rejection should be overturned..."
+                              className="h-8 flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs"
+                            />
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={appealingId === s.id}
+                              onClick={() => handleAppeal(s.id)}
+                            >
+                              {appealingId === s.id ? "Sending..." : "Appeal denial"}
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -372,7 +424,23 @@ export function CampaignDetailClient({
                 )}
               </div>
 
-              {!hasJoined && (
+              {hasJoined ? (
+                (campaign.assetLinks?.length ?? 0) > 0 && (
+                  <div className="border-t border-[var(--border-hairline)] pt-4">
+                    <h3 className="text-sm font-semibold">Unlocked Brand Asset Packs</h3>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {campaign.assetLinks?.map((a) => (
+                        <a key={a.url} href={a.url} target="_blank" rel="noreferrer">
+                          <Button size="sm" variant="outline">
+                            <Download className="h-3.5 w-3.5" />
+                            {a.name}
+                          </Button>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )
+              ) : (
                 <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs text-[var(--text-secondary)]">
                   <Lock className="h-4 w-4 text-[var(--accent)]" />
                   Join the campaign to unlock direct brand media packs and submit content.

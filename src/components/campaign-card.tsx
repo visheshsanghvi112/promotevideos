@@ -13,8 +13,16 @@ export function CampaignCard({ campaign }: { campaign: CampaignDTO }) {
 
   return (
     <Link href={`/campaigns/${campaign.slug}`} className="group block">
-      <Card className="flex h-full flex-col justify-between p-5 transition-colors hover:border-[var(--accent)]/40">
+      <Card className="flex h-full flex-col justify-between overflow-hidden p-5 transition-colors hover:border-[var(--accent)]/40">
         <div>
+          {campaign.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={campaign.coverUrl}
+              alt={campaign.title}
+              className="mb-4 h-36 w-full rounded-xl object-cover border border-[var(--border-hairline)]"
+            />
+          )}
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {campaign.niches.slice(0, 2).map((niche) => (
