@@ -38,7 +38,7 @@ export function createAdminSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!url || !serviceKey) {
+  if (!url || !serviceKey || url.includes("your-project-id") || serviceKey.includes("your-")) {
     return null;
   }
 

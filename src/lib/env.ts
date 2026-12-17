@@ -9,14 +9,18 @@ export function isSupabaseConfigured(): boolean {
 }
 
 export function isSupabaseAdminConfigured(): boolean {
-  return isSupabaseConfigured() && Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  return isSupabaseConfigured() && Boolean(key && !key.includes("your-"));
 }
 
 export function isRazorpayConfigured(): boolean {
+  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+  const secret = process.env.RAZORPAY_KEY_SECRET;
   return Boolean(
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID &&
-      process.env.RAZORPAY_KEY_SECRET &&
-      !process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID.includes("xxxxxxxx")
+    keyId &&
+      secret &&
+      !keyId.includes("xxxxxxxx") &&
+      !secret.includes("your_")
   );
 }
 
