@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, UserPlus, X } from "lucide-react";
+import { ArrowLeft, Check, Download, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, TrendingUp, UserPlus, X } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
+import { PerformanceChart } from "./performance-chart";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
@@ -14,6 +15,8 @@ export function BrandModerationClient({
   campaign,
   hasPaidInvoice,
   razorpayReady,
+  attributionClicks = 0,
+  chartSeries = [],
   submissions,
   openAppeals,
 }: {
@@ -27,6 +30,8 @@ export function BrandModerationClient({
   };
   hasPaidInvoice: boolean;
   razorpayReady: boolean;
+  attributionClicks?: number;
+  chartSeries?: { day: string; views: number; earningsInr: number }[];
   submissions: {
     id: string;
     platform: string;
@@ -36,6 +41,7 @@ export function BrandModerationClient({
     currentViews: number;
     reportedViews: number;
     proofScreenshotUrl: string | null;
+    draftVideoUrl?: string | null;
     verificationMethod: string;
     accruedMinor: number;
     rejectionReason: string | null;
@@ -53,6 +59,7 @@ export function BrandModerationClient({
   const router = useRouter();
   const [denyReasons, setDenyReasons] = useState<Record<string, string>>({});
   const [verifiedViewInputs, setVerifiedViewInputs] = useState<Record<string, string>>({});
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fundingPoolInr, setFundingPoolInr] = useState("5000");
   const [inviteTarget, setInviteTarget] = useState("");
@@ -66,6 +73,83 @@ export function BrandModerationClient({
     submissions.length > 0 ? Math.round((approvedCount / submissions.length) * 100) : 0;
   const effectiveCpmMinor =
     totalViews > 0 ? Math.round((campaign.accruedMinor * 1000) / totalViews) : 0;
+
+  const pendingSubs = submissions.filter((s) => s.status === "pending_review");
+
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  async function bulkApproveSelected() {
+    if (selectedIds.length === 0) return;
+    setBusyId("bulk_approve");
+    try {
+      const res = await fetch("/api/submissions/bulk-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignId: campaign.id,
+          submissionIds: selectedIds,
+          decision: "approved",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Bulk approve failed");
+        return;
+      }
+      toast.success(`Approved ${data.updated} submission(s).`);
+      setSelectedIds([]);
+      router.refresh();
+    } catch {
+      toast.error("Bulk approve failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function exportCsv() {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const headers = [
+      "Submission ID",
+      "Creator",
+      "Platform",
+      "Handle",
+      "Post URL",
+      "Status",
+      "Verified Views",
+      "Reported Views",
+      "Accrued INR",
+    ];
+    const lines = [
+      headers.map(esc).join(","),
+      ...submissions.map((s) =>
+        [
+          s.id,
+          s.creatorUsername,
+          s.platform,
+          s.socialHandle,
+          s.postUrl,
+          s.status,
+          s.currentViews,
+          s.reportedViews,
+          (s.accruedMinor / 100).toFixed(2),
+        ]
+          .map(esc)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${campaign.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-report.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Campaign CSV exported");
+  }
 
   async function moderate(submissionId: string, decision: "approved" | "denied") {
     const reason = denyReasons[submissionId] ?? "";
@@ -232,6 +316,10 @@ export function BrandModerationClient({
               </Button>
             </Link>
           )}
+          <Button size="sm" variant="outline" onClick={exportCsv}>
+            <Download className="h-3.5 w-3.5" />
+            Export CSV
+          </Button>
           {campaign.status === "active" && (
             <Button
               size="sm"
@@ -285,7 +373,7 @@ export function BrandModerationClient({
       </div>
 
       {/* Brand ROI Analytics Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 tabular-nums">
         <Card className="p-4">
           <span className="text-xs text-[var(--text-secondary)]">Total Verified Views</span>
           <p className="mt-1 text-xl font-semibold">{formatCompactNumber(totalViews)}</p>
@@ -302,7 +390,29 @@ export function BrandModerationClient({
           <span className="text-xs text-[var(--text-secondary)]">Total Spend</span>
           <p className="mt-1 text-xl font-semibold">{formatMoney(campaign.accruedMinor, "INR")}</p>
         </Card>
+        <Card className="p-4">
+          <span className="text-xs text-[var(--text-secondary)]">Attribution Clicks</span>
+          <p className="mt-1 text-xl font-semibold">{formatCompactNumber(attributionClicks)}</p>
+        </Card>
       </div>
+
+      {chartSeries.length > 0 && (
+        <Card className="p-6">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold">7-Day Campaign Reach Velocity</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Aggregated verified view snapshots across submitted clips
+              </p>
+            </div>
+            <Badge tone="accent">
+              <TrendingUp className="h-3.5 w-3.5" />
+              ROI Telemetry
+            </Badge>
+          </div>
+          <PerformanceChart data={chartSeries} />
+        </Card>
+      )}
 
       {/* Open Appeals Queue */}
       {openAppeals.length > 0 && (
@@ -356,7 +466,35 @@ export function BrandModerationClient({
 
       {/* Submission Moderation Inbox */}
       <Card className="p-6">
-        <h2 className="mb-4 text-base font-semibold">Submission Moderation Inbox ({submissions.length})</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">Submission Moderation Inbox ({submissions.length})</h2>
+          {pendingSubs.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setSelectedIds(
+                    selectedIds.length === pendingSubs.length ? [] : pendingSubs.map((s) => s.id)
+                  )
+                }
+              >
+                {selectedIds.length === pendingSubs.length ? "Clear selection" : `Select all pending (${pendingSubs.length})`}
+              </Button>
+              {selectedIds.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busyId === "bulk_approve"}
+                  onClick={bulkApproveSelected}
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Approve Selected ({selectedIds.length})
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
         {submissions.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)]">No creator clips submitted yet.</p>
         ) : (
@@ -365,6 +503,15 @@ export function BrandModerationClient({
               <div key={s.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    {s.status === "pending_review" && (
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(s.id)}
+                        onChange={() => toggleSelected(s.id)}
+                        aria-label={`Select ${s.title}`}
+                        className="h-4 w-4 rounded"
+                      />
+                    )}
                     <span className="font-semibold text-sm">{s.creatorUsername}</span>
                     <Badge tone="neutral">{s.platform.toUpperCase()} · {s.socialHandle}</Badge>
                     <Badge
@@ -400,10 +547,21 @@ export function BrandModerationClient({
                       href={s.proofScreenshotUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)] hover:underline"
+                      className="mr-3 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)] hover:underline"
                     >
                       <ExternalLink className="h-3 w-3" />
                       Open Insights Screenshot Proof
+                    </a>
+                  )}
+                  {s.draftVideoUrl && (
+                    <a
+                      href={s.draftVideoUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--status-positive)] hover:underline"
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                      Pre-Publish Draft Link
                     </a>
                   )}
                 </div>

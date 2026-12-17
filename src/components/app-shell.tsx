@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bell,
   Briefcase,
   CheckCheck,
   Compass,
   FolderKanban,
+  HelpCircle,
   Home,
   LogOut,
   Menu,
   Moon,
   Plus,
+  Search,
   Settings,
   ShieldCheck,
   Sun,
@@ -51,6 +53,21 @@ export function AppShell({
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Notifications drawer state
   const [notifOpen, setNotifOpen] = useState(false);
@@ -70,6 +87,7 @@ export function AppShell({
     { href: "/brand", label: "Brand Studio", icon: Briefcase, show: activeRole === "brand" || Boolean(session.user) },
     { href: "/admin", label: "Admin Ops", icon: ShieldCheck, show: activeRole === "admin" || Boolean(session.user) },
     { href: "/settings", label: "Settings", icon: Settings, show: Boolean(session.user) },
+    { href: "/faq", label: "Help & FAQ", icon: HelpCircle, show: true },
   ].filter((item) => item.show);
 
   async function toggleNotifications() {
@@ -164,6 +182,15 @@ export function AppShell({
           </div>
 
           <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden h-9 items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Jump to...</span>
+              <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">⌘K</kbd>
+            </button>
             {session.user && (
               <div className="hidden items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:flex">
                 {(["creator", "brand", "admin"] as const).map((r) => (
@@ -366,6 +393,64 @@ export function AppShell({
         {/* Main Content */}
         <main className="min-w-0 flex-1">{children}</main>
       </div>
+
+      {/* Footer */}
+      <footer className="mt-12 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/50">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:px-6">
+          <span>Velo — Creator &amp; Brand Distribution Marketplace</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link href="/faq" className="hover:text-[var(--text-primary)]">FAQ</Link>
+            <Link href="/setup" className="hover:text-[var(--text-primary)]">System Health</Link>
+            <Link href="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>
+            <Link href="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* Cmd+K Quick Command Palette */}
+      {cmdOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-20 backdrop-blur-xs"
+          onClick={() => setCmdOpen(false)}
+        >
+          <Card
+            className="w-full max-w-md overflow-hidden p-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] pb-2">
+              <Search className="h-4 w-4 text-[var(--text-secondary)]" />
+              <input
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Navigate to Marketplace, Wallet, Brand Studio, Admin..."
+                className="w-full bg-transparent text-sm outline-none"
+              />
+            </div>
+            <div className="mt-2 max-h-64 space-y-0.5 overflow-y-auto">
+              {[...navItems, { href: "/brand/new", label: "Launch Campaign Wizard", icon: Plus, show: true }, { href: "/setup", label: "Environment & Health Setup", icon: ShieldCheck, show: true }]
+                .filter((item) => item.label.toLowerCase().includes(cmdQuery.trim().toLowerCase()))
+                .map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => {
+                        setCmdOpen(false);
+                        setCmdQuery("");
+                      }}
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]"
+                    >
+                      <Icon className="h-4 w-4 text-[var(--accent)]" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

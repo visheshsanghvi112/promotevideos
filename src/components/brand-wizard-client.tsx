@@ -32,6 +32,8 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
     "- Keep clips 25s–55s vertical 9:16.\n- Mention brand handle in caption and include #ad.\n- Original edits only."
   );
   const [tags, setTags] = useState("#ad");
+  const [destinationUrl, setDestinationUrl] = useState("");
+  const [requireDraftApproval, setRequireDraftApproval] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const poolMinor = Math.max(0, Math.round(Number(poolInr || 0) * 100));
@@ -72,6 +74,8 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
             .split(",")
             .map((t) => t.trim())
             .filter(Boolean),
+          requireDraftApproval,
+          destinationUrl: destinationUrl.trim() || null,
         }),
       });
       const createData = await createRes.json();
@@ -339,6 +343,33 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
               onChange={(e) => setRulesMarkdown(e.target.value)}
               className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm"
             />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                Attribution Target URL (optional)
+              </label>
+              <input
+                type="url"
+                value={destinationUrl}
+                onChange={(e) => setDestinationUrl(e.target.value)}
+                placeholder="https://yourbrand.com/offer"
+                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
+              />
+            </div>
+            <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs cursor-pointer">
+              <div>
+                <p className="font-semibold text-[var(--text-primary)]">Require Pre-Publish Draft URL</p>
+                <p className="text-[11px] text-[var(--text-secondary)]">Creators attach an unlisted draft link before approval</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={requireDraftApproval}
+                onChange={(e) => setRequireDraftApproval(e.target.checked)}
+                className="h-4 w-4"
+              />
+            </label>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

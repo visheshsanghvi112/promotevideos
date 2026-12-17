@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, CheckCircle2, Download, Eye, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
+import { ArrowLeft, Bookmark, Calculator, CheckCircle2, Copy, Download, Eye, Link2, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
 import type { CampaignDTO } from "@/lib/demo-data";
-import { formatCompactNumber, formatMoney } from "@/lib/format";
+import { computeCumulativeEarningsMinor, formatCompactNumber, formatMoney } from "@/lib/format";
 import { FileUploadField } from "./file-upload";
 import { SubmissionProofUpdater } from "./submission-proof-updater";
 import { Button, cn } from "./ui/button";
@@ -17,6 +17,8 @@ export function CampaignDetailClient({
   isLoggedIn,
   isPreviewMode,
   hasJoined,
+  initialBookmarked = false,
+  initialTrackingLink = null,
   connectedAccounts,
   mySubmissions,
   leaderboard,
@@ -25,6 +27,8 @@ export function CampaignDetailClient({
   isLoggedIn: boolean;
   isPreviewMode: boolean;
   hasJoined: boolean;
+  initialBookmarked?: boolean;
+  initialTrackingLink?: { code: string; clicks_count: number } | null;
   connectedAccounts: { id: string; platform: string; handle: string; followers_count: number; status: string }[];
   mySubmissions: {
     id: string;
@@ -50,6 +54,7 @@ export function CampaignDetailClient({
   const [selectedAccountId, setSelectedAccountId] = useState(matchingAccounts[0]?.id ?? "");
   const [postUrl, setPostUrl] = useState("");
   const [title, setTitle] = useState("");
+  const [draftVideoUrl, setDraftVideoUrl] = useState("");
   const [proofUrl, setProofUrl] = useState<string | null>(null);
   const [proofName, setProofName] = useState<string | undefined>(undefined);
   const [reportedViews, setReportedViews] = useState("");
@@ -57,8 +62,66 @@ export function CampaignDetailClient({
   const [submitting, setSubmitting] = useState(false);
   const [appealingId, setAppealingId] = useState<string | null>(null);
   const [appealReasons, setAppealReasons] = useState<Record<string, string>>({});
+  const [bookmarked, setBookmarked] = useState(initialBookmarked);
+  const [trackingLink, setTrackingLink] = useState(initialTrackingLink);
+  const [generatingLink, setGeneratingLink] = useState(false);
+  const [estViews, setEstViews] = useState(Math.max(campaign.minViews * 5, 25000));
 
   const selectedAccount = matchingAccounts.find((a) => a.id === selectedAccountId);
+  const maxMatchingFollowers = matchingAccounts.reduce(
+    (max, a) => Math.max(max, Number(a.followers_count ?? 0)),
+    0
+  );
+  const estPayoutMinor = Math.min(
+    campaign.remainingPoolMinor,
+    computeCumulativeEarningsMinor({
+      views: estViews,
+      cpmMinor: campaign.cpmMinor,
+      minViews: campaign.minViews,
+      maxPerSubmissionMinor: campaign.maxPerSubmissionMinor,
+      rewardModel: campaign.rewardModel,
+      fixedRewardMinor: campaign.fixedRewardMinor,
+    })
+  );
+
+  async function toggleBookmark() {
+    if (!isLoggedIn) {
+      router.push("/auth");
+      return;
+    }
+    const prev = bookmarked;
+    setBookmarked(!prev);
+    try {
+      const res = await fetch(`/api/campaigns/${campaign.id}/bookmark`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      toast.success(!prev ? "Campaign saved to bookmarks" : "Removed bookmark");
+    } catch {
+      setBookmarked(prev);
+      toast.error("Could not update bookmark");
+    }
+  }
+
+  async function handleGenerateTrackingLink() {
+    setGeneratingLink(true);
+    try {
+      const res = await fetch("/api/tracking-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaignId: campaign.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to create link");
+        return;
+      }
+      setTrackingLink({ code: data.link.code, clicks_count: Number(data.link.clicks_count ?? 0) });
+      toast.success("Creator attribution link ready!");
+    } catch {
+      toast.error("Failed to create tracking link");
+    } finally {
+      setGeneratingLink(false);
+    }
+  }
 
   const spentPct =
     campaign.fundedPoolMinor > 0
@@ -111,6 +174,7 @@ export function CampaignDetailClient({
           title: title || undefined,
           proofScreenshotUrl: proofUrl ?? undefined,
           reportedViews: reportedViews.trim() ? Math.max(0, Math.floor(Number(reportedViews) || 0)) : undefined,
+          draftVideoUrl: draftVideoUrl.trim() || undefined,
           disclosureConfirmed: disclosure,
         }),
       });
@@ -122,6 +186,7 @@ export function CampaignDetailClient({
       toast.success("Clip submitted for brand review.");
       setPostUrl("");
       setTitle("");
+      setDraftVideoUrl("");
       setProofUrl(null);
       setProofName(undefined);
       setReportedViews("");
@@ -175,13 +240,19 @@ export function CampaignDetailClient({
         {/* Main Column */}
         <div className="space-y-6 lg:col-span-2">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="positive">{campaign.status.replace("_", " ")}</Badge>
-              {campaign.niches.map((n) => (
-                <Badge key={n} tone="neutral">
-                  {n}
-                </Badge>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="positive">{campaign.status.replace("_", " ")}</Badge>
+                {campaign.niches.map((n) => (
+                  <Badge key={n} tone="neutral">
+                    {n}
+                  </Badge>
+                ))}
+              </div>
+              <Button type="button" size="sm" variant="outline" onClick={toggleBookmark}>
+                <Bookmark className={cn("h-3.5 w-3.5", bookmarked && "fill-current text-[var(--accent)]")} />
+                {bookmarked ? "Saved" : "Save"}
+              </Button>
             </div>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight">{campaign.title}</h1>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">
@@ -300,6 +371,21 @@ export function CampaignDetailClient({
                         />
                       </div>
 
+                      {campaign.requireDraftApproval && (
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                            Pre-Publish Draft / Review Link (Google Drive, Frame.io, or Unlisted URL)
+                          </label>
+                          <input
+                            type="url"
+                            value={draftVideoUrl}
+                            onChange={(e) => setDraftVideoUrl(e.target.value)}
+                            placeholder="https://drive.google.com/file/d/..."
+                            className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                          />
+                        </div>
+                      )}
+
                       {selectedAccount?.platform === "youtube" ? (
                         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-secondary)]">
                           YouTube views sync automatically via <strong>YouTube Data API v3</strong> after approval.
@@ -360,6 +446,49 @@ export function CampaignDetailClient({
                       </Button>
                     </form>
                   )}
+
+                  {/* Creator Attribution Tracking Link */}
+                  <div className="mt-5 border-t border-[var(--border-hairline)] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold">Attribution Bio / Comment Link</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Paste this short UTM link in your bio or pinned comment so brands see verified click attribution.
+                        </p>
+                      </div>
+                      {trackingLink ? (
+                        <div className="flex items-center gap-2">
+                          <code className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs">
+                            /r/{trackingLink.code}
+                          </code>
+                          <Badge tone="positive">{trackingLink.clicks_count} clicks</Badge>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              navigator.clipboard.writeText(`${window.location.origin}/r/${trackingLink.code}`);
+                              toast.success("Tracking link copied");
+                            }}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            Copy
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={generatingLink}
+                          onClick={handleGenerateTrackingLink}
+                        >
+                          <Link2 className="h-3.5 w-3.5" />
+                          {generatingLink ? "Creating..." : "Generate Short Link"}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
                 </Card>
               )}
 
@@ -611,7 +740,7 @@ export function CampaignDetailClient({
               </div>
             </div>
 
-            {hasJoined ? (
+              {hasJoined ? (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-[var(--status-positive-bg)] py-2.5 text-xs font-semibold text-[var(--status-positive)]">
                 <CheckCircle2 className="h-4 w-4" />
                 Joined — Submit clip on Overview
@@ -621,6 +750,55 @@ export function CampaignDetailClient({
                 {joining ? "Joining..." : isLoggedIn ? "Join Campaign" : "Sign in to Join"}
               </Button>
             )}
+
+            {/* Live Pre-Join Eligibility Check */}
+            {isLoggedIn && (
+              <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-4 text-xs">
+                <span className="font-semibold text-[var(--text-primary)]">Eligibility Check</span>
+                <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <span>Matching social page</span>
+                  <span className={matchingAccounts.length > 0 ? "text-[var(--status-positive)] font-medium" : "text-[var(--status-warning)]"}>
+                    {matchingAccounts.length > 0 ? "Connected" : `Needs ${campaign.platforms[0]}`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[var(--text-secondary)]">
+                  <span>Follower requirement</span>
+                  <span className={maxMatchingFollowers >= campaign.minFollowers ? "text-[var(--status-positive)] font-medium" : "text-[var(--status-warning)]"}>
+                    {maxMatchingFollowers >= campaign.minFollowers ? "Met" : `${maxMatchingFollowers}/${campaign.minFollowers}`}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Interactive Earnings Estimator */}
+            <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <Calculator className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Earnings Estimator
+                </span>
+                <span className="font-semibold tabular-nums text-[var(--status-positive)]">
+                  {formatMoney(estPayoutMinor, campaign.currency)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={250000}
+                step={1000}
+                value={estViews}
+                onChange={(e) => setEstViews(Number(e.target.value))}
+                className="w-full accent-[var(--accent)]"
+              />
+              <div className="flex justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+                <span>At {formatCompactNumber(estViews)} views</span>
+                <span>
+                  {estViews < campaign.minViews
+                    ? `Below ${formatCompactNumber(campaign.minViews)} floor`
+                    : "Capped at per-clip limit"}
+                </span>
+              </div>
+            </div>
           </Card>
         </div>
       </div>

@@ -23,6 +23,7 @@ const CreateCampaignSchema = z.object({
   rulesMarkdown: z.string().min(5).max(4000),
   requiredTags: z.array(z.string()).default([]),
   requireDraftApproval: z.boolean().default(false),
+  destinationUrl: z.string().url().optional().nullable(),
 });
 
 export async function GET() {
@@ -116,6 +117,7 @@ export async function POST(req: Request) {
       rules_markdown: input.rulesMarkdown,
       required_tags: input.requiredTags,
       require_draft_approval: input.requireDraftApproval,
+      destination_url: input.destinationUrl ?? null,
     })
     .select("*")
     .single();

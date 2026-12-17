@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Link2 } from "lucide-react";
+import { CheckCircle2, KeyRound, Link2, Trash2 } from "lucide-react";
 import type { ViewerSession } from "@/lib/data-service";
 import { formatCompactNumber } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
 import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
@@ -44,6 +45,80 @@ export function SettingsClient({
   const [profileUrl, setProfileUrl] = useState("");
   const [followersCount, setFollowersCount] = useState("5000");
   const [connecting, setConnecting] = useState(false);
+  const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(
+    user.deletionRequestedAt
+  );
+  const [togglingDelete, setTogglingDelete] = useState(false);
+
+  async function handleUnlinkSocial(accountId: string) {
+    setUnlinkingId(accountId);
+    try {
+      const res = await fetch(`/api/social-accounts?id=${encodeURIComponent(accountId)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Could not unlink account");
+        return;
+      }
+      toast.success("Social page unlinked");
+      router.refresh();
+    } catch {
+      toast.error("Unlink failed");
+    } finally {
+      setUnlinkingId(null);
+    }
+  }
+
+  async function handleUpdatePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters.");
+      return;
+    }
+    setUpdatingPassword(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      toast.success("Password updated");
+      setNewPassword("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Password update failed");
+    } finally {
+      setUpdatingPassword(false);
+    }
+  }
+
+  async function handleDeletionToggle(action: "schedule" | "cancel") {
+    setTogglingDelete(true);
+    try {
+      const res = await fetch("/api/profile/delete-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Request failed");
+        return;
+      }
+      setDeletionScheduledAt(data.deletionRequestedAt);
+      toast.success(
+        action === "schedule"
+          ? "Account scheduled for 7-day soft deletion (financial audit logs preserved)."
+          : "Account deletion cancelled."
+      );
+      router.refresh();
+    } catch {
+      toast.error("Action failed");
+    } finally {
+      setTogglingDelete(false);
+    }
+  }
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -185,10 +260,22 @@ export function SettingsClient({
                     <code>{acc.verification_code}</code>
                   </p>
                 </div>
-                <Badge tone="positive">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {acc.status}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge tone="positive">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {acc.status}
+                  </Badge>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={unlinkingId === acc.id}
+                    onClick={() => handleUnlinkSocial(acc.id)}
+                    aria-label={`Unlink ${acc.handle}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
@@ -290,6 +377,64 @@ export function SettingsClient({
             </Button>
           </div>
         </form>
+      </Card>
+
+      {/* Security & Account Lifecycle */}
+      <Card className="space-y-6 p-6">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-[var(--accent)]" />
+          <h2 className="text-base font-semibold">Security &amp; Account Lifecycle</h2>
+        </div>
+
+        <form onSubmit={handleUpdatePassword} className="flex flex-wrap items-end gap-3 border-b border-[var(--border-hairline)] pb-6">
+          <div className="flex-1 min-w-[220px]">
+            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+              Set / Change Password
+            </label>
+            <input
+              type="password"
+              minLength={6}
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Minimum 6 characters"
+              className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={updatingPassword}>
+            {updatingPassword ? "Updating..." : "Update Password"}
+          </Button>
+        </form>
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium">Soft Account Deletion (7-Day Grace Period)</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {deletionScheduledAt
+                ? `Scheduled on ${new Date(deletionScheduledAt).toLocaleDateString("en-IN")}. You can cancel anytime within 7 days. Ledger & payout records remain anonymized for tax/audit compliance.`
+                : "Schedule account deactivation with a 7-day grace period. Anonymized payout/ledger logs are retained for statutory compliance."}
+            </p>
+          </div>
+          {deletionScheduledAt ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={togglingDelete}
+              onClick={() => handleDeletionToggle("cancel")}
+            >
+              Cancel Deletion
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="danger"
+              disabled={togglingDelete}
+              onClick={() => handleDeletionToggle("schedule")}
+            >
+              Request Deletion
+            </Button>
+          )}
+        </div>
       </Card>
     </div>
   );

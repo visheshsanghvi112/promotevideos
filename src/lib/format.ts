@@ -138,3 +138,56 @@ export function canonicalizePostUrl(
     return { valid: false, canonicalId: "", normalizedUrl: "", error: "Please enter a valid URL starting with https://." };
   }
 }
+
+/**
+ * Return an ISO timestamp `days` in the past.
+ */
+export function getDaysAgoIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  return d.toISOString();
+}
+
+/**
+ * Bucket view snapshots into a 7-day trend curve for PerformanceChart.
+ */
+export function buildSevenDaySeries(
+  snapshots: { captured_at: string; views: number; accrued_delta_minor?: number }[],
+  fallbackTotalViews = 0
+): { day: string; views: number; earningsInr: number }[] {
+  const days: { key: string; label: string; views: number; earningsMinor: number }[] = [];
+  const now = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+    days.push({ key, label, views: 0, earningsMinor: 0 });
+  }
+
+  const byDay = new Map(days.map((d) => [d.key, d]));
+  for (const snap of snapshots) {
+    const dayKey = snap.captured_at.slice(0, 10);
+    const bucket = byDay.get(dayKey);
+    if (bucket) {
+      bucket.views = Math.max(bucket.views, Number(snap.views ?? 0));
+      bucket.earningsMinor += Number(snap.accrued_delta_minor ?? 0);
+    }
+  }
+
+  let running = 0;
+  if (snapshots.length === 0 && fallbackTotalViews > 0) {
+    days[days.length - 1].views = fallbackTotalViews;
+  } else {
+    for (const d of days) {
+      if (d.views > 0) running = Math.max(running, d.views);
+      else d.views = running;
+    }
+  }
+
+  return days.map((d) => ({
+    day: d.label,
+    views: d.views,
+    earningsInr: Math.round(d.earningsMinor / 100),
+  }));
+}

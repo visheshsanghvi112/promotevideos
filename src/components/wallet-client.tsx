@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowDownToLine, CheckCircle2, Clock, Lock, Share2, ShieldAlert } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { RevenueCardModal } from "./revenue-card-modal";
-import { Button } from "./ui/button";
+import { Button, cn } from "./ui/button";
 import { Badge, Card } from "./ui/card";
 
 export function WalletClient({
@@ -14,6 +14,7 @@ export function WalletClient({
   wallet,
   defaultUpi,
   withdrawals,
+  ledgerHistory = [],
 }: {
   username: string;
   wallet: {
@@ -33,10 +34,20 @@ export function WalletClient({
     provider_ref: string | null;
     created_at: string;
   }[];
+  ledgerHistory?: {
+    id: string;
+    direction: "debit" | "credit";
+    amount_minor: number;
+    bucket: string;
+    tx_type: string;
+    description: string;
+    created_at: string;
+  }[];
 }) {
   const router = useRouter();
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [showShareCard, setShowShareCard] = useState(false);
+  const [ledgerFilter, setLedgerFilter] = useState<"all" | "accrual" | "release" | "withdrawal" | "clawback">("all");
   const [rail, setRail] = useState<"upi" | "bank_imps" | "usdc_test">("upi");
   const [destination, setDestination] = useState(defaultUpi);
   const [amountInr, setAmountInr] = useState("500");
@@ -262,6 +273,103 @@ export function WalletClient({
             </table>
           </div>
         )}
+      </Card>
+
+      {/* Immutable Double-Entry Ledger History */}
+      <Card className="p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Transaction Ledger ({ledgerHistory.length})</h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Every view accrual, T+7 hold release, withdrawal lock, and settlement recorded on your wallet buckets.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "accrual", label: "Accruals" },
+                { id: "release", label: "Releases" },
+                { id: "withdrawal", label: "Withdrawals" },
+                { id: "clawback", label: "Adjustments" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setLedgerFilter(f.id)}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 font-medium cursor-pointer",
+                  ledgerFilter === f.id
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    : "text-[var(--text-secondary)]"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {(() => {
+          const rows = ledgerHistory.filter((entry) => {
+            if (ledgerFilter === "all") return true;
+            if (ledgerFilter === "accrual") return entry.tx_type.includes("accrual");
+            if (ledgerFilter === "release") return entry.tx_type.includes("release");
+            if (ledgerFilter === "withdrawal") return entry.tx_type.includes("withdrawal");
+            return entry.tx_type.includes("clawback") || entry.tx_type.includes("reversal");
+          });
+          if (rows.length === 0) {
+            return (
+              <p className="text-sm text-[var(--text-secondary)]">
+                No ledger entries match this filter yet.
+              </p>
+            );
+          }
+          return (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
+                  <tr>
+                    <th className="py-2 pr-4 font-medium">Date</th>
+                    <th className="py-2 pr-4 font-medium">Event</th>
+                    <th className="py-2 pr-4 font-medium">Bucket</th>
+                    <th className="py-2 font-medium text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-hairline)]">
+                  {rows.map((entry) => (
+                    <tr key={entry.id}>
+                      <td className="py-2.5 pr-4 text-xs text-[var(--text-secondary)] tabular-nums">
+                        {new Date(entry.created_at).toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <p className="text-xs font-medium">{entry.description}</p>
+                        <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                          {entry.tx_type}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <Badge tone="neutral">{entry.bucket.replace("_", " ")}</Badge>
+                      </td>
+                      <td
+                        className={cn(
+                          "py-2.5 text-right text-xs font-semibold tabular-nums",
+                          entry.direction === "credit"
+                            ? "text-[var(--status-positive)]"
+                            : "text-[var(--text-secondary)]"
+                        )}
+                      >
+                        {entry.direction === "credit" ? "+" : "-"}
+                        {formatMoney(entry.amount_minor, "INR")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
       </Card>
 
       <RevenueCardModal

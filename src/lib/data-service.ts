@@ -18,6 +18,7 @@ export interface ViewerSession {
     isPrivateProfile: boolean;
     notificationMode: string;
     xpPoints: number;
+    deletionRequestedAt: string | null;
   } | null;
   wallet: {
     currency: "INR";
@@ -107,6 +108,7 @@ export async function getViewerSession(): Promise<ViewerSession> {
       isPrivateProfile: Boolean(profile?.is_private_profile),
       notificationMode: profile?.notification_mode ?? "in_app_and_email",
       xpPoints: Number(profile?.xp_points ?? 0),
+      deletionRequestedAt: profile?.deletion_requested_at ?? null,
     },
     wallet: {
       currency: "INR",
@@ -201,6 +203,8 @@ export async function listPublicCampaigns(): Promise<CampaignDTO[]> {
       languages: r.languages ?? [],
       rulesMarkdown: r.rules_markdown ?? "",
       requiredTags: r.required_tags ?? [],
+      requireDraftApproval: Boolean(r.require_draft_approval),
+      destinationUrl: r.destination_url ?? null,
       assetLinks: Array.isArray(r.asset_links) ? r.asset_links : [],
       fundedPoolMinor: Number(budget?.funded_pool_minor ?? 0),
       accruedMinor: Number(budget?.accrued_minor ?? 0),

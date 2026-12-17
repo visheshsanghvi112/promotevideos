@@ -24,6 +24,8 @@ export default async function CampaignDetailPage({
   }
 
   let hasJoined = false;
+  let isBookmarked = false;
+  let initialTrackingLink: { code: string; clicks_count: number } | null = null;
   let connectedAccounts: { id: string; platform: string; handle: string; followers_count: number; status: string }[] = [];
   let mySubmissions: {
     id: string;
@@ -65,7 +67,7 @@ export default async function CampaignDetailPage({
     }
 
     if (session.user && supabase) {
-      const [{ data: part }, { data: socials }, { data: subs }] = await Promise.all([
+      const [{ data: part }, { data: socials }, { data: subs }, { data: bm }, { data: tLink }] = await Promise.all([
         supabase
           .from("campaign_participations")
           .select("id, status")
@@ -83,9 +85,23 @@ export default async function CampaignDetailPage({
           .eq("campaign_id", campaign.id)
           .eq("user_id", session.user.id)
           .order("created_at", { ascending: false }),
+        supabase
+          .from("campaign_bookmarks")
+          .select("id")
+          .eq("campaign_id", campaign.id)
+          .eq("user_id", session.user.id)
+          .maybeSingle(),
+        supabase
+          .from("tracking_links")
+          .select("code, clicks_count")
+          .eq("campaign_id", campaign.id)
+          .eq("user_id", session.user.id)
+          .maybeSingle(),
       ]);
 
       hasJoined = part?.status === "approved";
+      isBookmarked = Boolean(bm);
+      initialTrackingLink = tLink ? { code: tLink.code, clicks_count: Number(tLink.clicks_count ?? 0) } : null;
       connectedAccounts = socials ?? [];
       mySubmissions = (subs ?? []).map((s) => ({
         ...s,
@@ -104,6 +120,8 @@ export default async function CampaignDetailPage({
         isLoggedIn={Boolean(session.user)}
         isPreviewMode={session.mode === "preview"}
         hasJoined={hasJoined}
+        initialBookmarked={isBookmarked}
+        initialTrackingLink={initialTrackingLink}
         connectedAccounts={connectedAccounts}
         mySubmissions={mySubmissions}
         leaderboard={leaderboard}

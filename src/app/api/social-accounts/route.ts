@@ -99,3 +99,48 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ account });
 }
+
+export async function DELETE(req: Request) {
+  const supabase = await createServerSupabase();
+  const admin = createAdminSupabase();
+  if (!supabase || !admin) {
+    return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const accountId = new URL(req.url).searchParams.get("id");
+  if (!accountId) {
+    return NextResponse.json({ error: "Missing account id" }, { status: 400 });
+  }
+
+  const { count: activeSubs } = await admin
+    .from("content_submissions")
+    .select("id", { count: "exact", head: true })
+    .eq("social_account_id", accountId)
+    .in("status", ["pending_review", "approved", "tracking"]);
+
+  if ((activeSubs ?? 0) > 0) {
+    return NextResponse.json(
+      { error: "Cannot unlink a social page while active or pending submissions are linked to it." },
+      { status: 400 }
+    );
+  }
+
+  const { error } = await admin
+    .from("social_accounts")
+    .delete()
+    .eq("id", accountId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true });
+}

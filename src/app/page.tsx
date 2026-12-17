@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Clock, Eye, Sparkles, TrendingUp, Video } from "lucide-react";
+import { AlertCircle, ArrowRight, Camera, CheckCircle2, Clock, Eye, Sparkles, TrendingUp, Video } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { CampaignCard } from "@/components/campaign-card";
 import { PerformanceChart } from "@/components/performance-chart";
@@ -7,8 +7,7 @@ import { SeedButton } from "@/components/seed-button";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getViewerSession, listPublicCampaigns } from "@/lib/data-service";
-import { DEMO_CHART_SERIES } from "@/lib/demo-data";
-import { formatCompactNumber, formatMoney } from "@/lib/format";
+import { buildSevenDaySeries, formatCompactNumber, formatMoney, getDaysAgoIso } from "@/lib/format";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -24,8 +23,18 @@ export default async function HomePage() {
     approvedSubs: 0,
     pendingSubs: 0,
     deniedSubs: 0,
+    needsProofCount: 0,
     socialCount: 0,
   };
+  let topClips: {
+    id: string;
+    platform: string;
+    title: string;
+    postUrl: string;
+    views: number;
+    accruedMinor: number;
+  }[] = [];
+  let chartSeries = buildSevenDaySeries([]);
 
   if (session.user && session.mode === "live") {
     const supabase = await createServerSupabase();
@@ -33,8 +42,9 @@ export default async function HomePage() {
       const [{ data: subs }, { count: socialCount }] = await Promise.all([
         supabase
           .from("content_submissions")
-          .select("status, current_views")
-          .eq("user_id", session.user.id),
+          .select("id, platform, title, post_url, status, current_views, accrued_minor, proof_screenshot_url")
+          .eq("user_id", session.user.id)
+          .order("current_views", { ascending: false }),
         supabase
           .from("social_accounts")
           .select("id", { count: "exact", head: true })
@@ -46,8 +56,39 @@ export default async function HomePage() {
         if (["approved", "tracking", "completed"].includes(s.status)) creatorStats.approvedSubs += 1;
         else if (s.status === "pending_review") creatorStats.pendingSubs += 1;
         else if (s.status === "denied") creatorStats.deniedSubs += 1;
+
+        if (
+          s.platform !== "youtube" &&
+          ["pending_review", "approved", "tracking"].includes(s.status) &&
+          !s.proof_screenshot_url
+        ) {
+          creatorStats.needsProofCount += 1;
+        }
       }
       creatorStats.socialCount = socialCount ?? 0;
+
+      topClips = (subs ?? []).slice(0, 3).map((s) => ({
+        id: s.id,
+        platform: s.platform,
+        title: s.title ?? "Clip",
+        postUrl: s.post_url,
+        views: Number(s.current_views ?? 0),
+        accruedMinor: Number(s.accrued_minor ?? 0),
+      }));
+
+      const subIds = (subs ?? []).map((s) => s.id);
+      if (subIds.length > 0) {
+        const sevenDaysAgo = getDaysAgoIso(7);
+        const { data: snaps } = await supabase
+          .from("view_snapshots")
+          .select("captured_at, views, accrued_delta_minor")
+          .in("submission_id", subIds)
+          .gte("captured_at", sevenDaysAgo)
+          .order("captured_at", { ascending: true });
+        chartSeries = buildSevenDaySeries(snaps ?? [], creatorStats.totalViews);
+      } else {
+        chartSeries = buildSevenDaySeries([], creatorStats.totalViews);
+      }
     }
   }
 
@@ -151,22 +192,124 @@ export default async function HomePage() {
               </Card>
             </div>
 
-            {/* 7-Day Performance Chart */}
-            <Card className="p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-base font-semibold">7-Day Verified Reach Trend</h2>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Cumulative view velocity tracked across snapshots
-                  </p>
-                </div>
-                <Badge tone="accent">
-                  <TrendingUp className="h-3.5 w-3.5" />
-                  Live snapshot curve
-                </Badge>
+            {/* Needs Attention Alerts */}
+            {(creatorStats.needsProofCount > 0 || creatorStats.deniedSubs > 0 || session.wallet.availableMinor >= 50000) && (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {creatorStats.needsProofCount > 0 && (
+                  <Card className="flex items-center justify-between gap-3 border-[var(--status-warning)]/30 p-4">
+                    <div className="flex items-center gap-3">
+                      <Camera className="h-4 w-4 shrink-0 text-[var(--status-warning)]" />
+                      <div>
+                        <p className="text-xs font-semibold">
+                          {creatorStats.needsProofCount} clip(s) missing Insights Proof
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Upload Reel screenshot to accrue views
+                        </p>
+                      </div>
+                    </div>
+                    <Link href="/my-campaigns">
+                      <Button size="sm" variant="outline">Upload</Button>
+                    </Link>
+                  </Card>
+                )}
+                {creatorStats.deniedSubs > 0 && (
+                  <Card className="flex items-center justify-between gap-3 border-[var(--status-danger)]/30 p-4">
+                    <div className="flex items-center gap-3">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-[var(--status-danger)]" />
+                      <div>
+                        <p className="text-xs font-semibold">
+                          {creatorStats.deniedSubs} denied submission(s)
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          Review reason or submit appeal
+                        </p>
+                      </div>
+                    </div>
+                    <Link href="/my-campaigns">
+                      <Button size="sm" variant="outline">Review</Button>
+                    </Link>
+                  </Card>
+                )}
+                {session.wallet.availableMinor >= 50000 && (
+                  <Card className="flex items-center justify-between gap-3 border-[var(--status-positive)]/30 p-4">
+                    <div className="flex items-center gap-3">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--status-positive)]" />
+                      <div>
+                        <p className="text-xs font-semibold">
+                          {formatMoney(session.wallet.availableMinor, "INR")} ready to withdraw
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">
+                          UPI, Bank IMPS, or Test USDC
+                        </p>
+                      </div>
+                    </div>
+                    <Link href="/wallet">
+                      <Button size="sm">Withdraw</Button>
+                    </Link>
+                  </Card>
+                )}
               </div>
-              <PerformanceChart data={DEMO_CHART_SERIES} />
-            </Card>
+            )}
+
+            {/* 7-Day Performance Chart + Top Clips */}
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Card className="p-5 lg:col-span-2">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold">7-Day Verified Reach Trend</h2>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                      Live cumulative views tracked from your database snapshots
+                    </p>
+                  </div>
+                  <Badge tone="accent">
+                    <TrendingUp className="h-3.5 w-3.5" />
+                    Real snapshot curve
+                  </Badge>
+                </div>
+                <PerformanceChart data={chartSeries} />
+              </Card>
+
+              <Card className="flex flex-col justify-between p-5">
+                <div>
+                  <h2 className="text-base font-semibold">Top Performing Clips</h2>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                    Ranked by verified views
+                  </p>
+                  {topClips.length === 0 ? (
+                    <p className="mt-6 text-xs text-[var(--text-secondary)]">
+                      Join a campaign and submit your first clip to see live per-clip earnings here.
+                    </p>
+                  ) : (
+                    <div className="mt-4 divide-y divide-[var(--border-hairline)]">
+                      {topClips.map((clip) => (
+                        <div key={clip.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+                          <div className="min-w-0">
+                            <a
+                              href={clip.postUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block truncate font-medium hover:text-[var(--accent)]"
+                            >
+                              {clip.title}
+                            </a>
+                            <span className="uppercase text-[10px] text-[var(--text-secondary)]">
+                              {clip.platform} · {formatCompactNumber(clip.views)} views
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-semibold tabular-nums text-[var(--status-positive)]">
+                            {formatMoney(clip.accruedMinor, "INR")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <Link href="/my-campaigns" className="mt-4 inline-block text-xs font-medium text-[var(--accent)] hover:underline">
+                  Manage all submissions &rarr;
+                </Link>
+              </Card>
+            </div>
           </section>
         ) : (
           /* Public Visitor Hero */

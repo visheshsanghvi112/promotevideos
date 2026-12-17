@@ -12,6 +12,7 @@ const SubmitContentSchema = z.object({
   caption: z.string().max(1000).optional(),
   proofScreenshotUrl: z.string().url().optional(),
   reportedViews: z.number().int().min(0).max(500_000_000).optional(),
+  draftVideoUrl: z.string().url().optional(),
   disclosureConfirmed: z.literal(true),
 });
 
@@ -118,6 +119,7 @@ export async function POST(req: Request) {
       caption: input.caption ?? "",
       proof_screenshot_url: input.proofScreenshotUrl ?? null,
       reported_views: input.reportedViews ?? 0,
+      draft_video_url: input.draftVideoUrl ?? null,
       proof_updated_at: hasProof ? new Date().toISOString() : null,
       verification_method: verificationMethod,
       disclosure_confirmed: true,

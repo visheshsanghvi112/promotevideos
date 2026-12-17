@@ -5,6 +5,7 @@ import { BrandModerationClient } from "@/components/brand-moderation-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getViewerSession } from "@/lib/data-service";
+import { buildSevenDaySeries, getDaysAgoIso } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export default async function BrandCampaignManagePage({
   const admin = createAdminSupabase();
   if (!admin) notFound();
 
-  const [{ data: campaign }, { data: submissions }, { data: appeals }, { data: paidOrders }] =
+  const [{ data: campaign }, { data: submissions }, { data: appeals }, { data: paidOrders }, { data: trackingLinks }] =
     await Promise.all([
       admin
         .from("campaigns")
@@ -43,7 +44,7 @@ export default async function BrandCampaignManagePage({
       admin
         .from("content_submissions")
         .select(
-          "id, platform, post_url, title, status, current_views, reported_views, proof_screenshot_url, verification_method, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
+          "id, platform, post_url, title, status, current_views, reported_views, proof_screenshot_url, draft_video_url, verification_method, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
         )
         .eq("campaign_id", id)
         .order("created_at", { ascending: false }),
@@ -59,6 +60,10 @@ export default async function BrandCampaignManagePage({
         .eq("campaign_id", id)
         .eq("status", "paid")
         .limit(1),
+      admin
+        .from("tracking_links")
+        .select("clicks_count")
+        .eq("campaign_id", id),
     ]);
 
   if (!campaign) notFound();
@@ -66,6 +71,28 @@ export default async function BrandCampaignManagePage({
   const budget = Array.isArray(campaign.campaign_budgets)
     ? campaign.campaign_budgets[0]
     : campaign.campaign_budgets;
+
+  const subIds = (submissions ?? []).map((s) => s.id);
+  const totalViewsSum = (submissions ?? []).reduce(
+    (sum, s) => sum + Number(s.current_views ?? 0),
+    0
+  );
+  const totalClicks = (trackingLinks ?? []).reduce(
+    (sum, t) => sum + Number(t.clicks_count ?? 0),
+    0
+  );
+
+  let chartSeries = buildSevenDaySeries([], totalViewsSum);
+  if (subIds.length > 0) {
+    const sevenDaysAgo = getDaysAgoIso(7);
+    const { data: snaps } = await admin
+      .from("view_snapshots")
+      .select("captured_at, views, accrued_delta_minor")
+      .in("submission_id", subIds)
+      .gte("captured_at", sevenDaysAgo)
+      .order("captured_at", { ascending: true });
+    chartSeries = buildSevenDaySeries(snaps ?? [], totalViewsSum);
+  }
 
   return (
     <AppShell session={session}>
@@ -80,6 +107,8 @@ export default async function BrandCampaignManagePage({
         }}
         hasPaidInvoice={(paidOrders ?? []).length > 0}
         razorpayReady={session.envStatus.razorpayTest}
+        attributionClicks={totalClicks}
+        chartSeries={chartSeries}
         submissions={(submissions ?? []).map((s) => {
           const prof = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles;
           const soc = Array.isArray(s.social_accounts) ? s.social_accounts[0] : s.social_accounts;
@@ -92,6 +121,7 @@ export default async function BrandCampaignManagePage({
             currentViews: Number(s.current_views ?? 0),
             reportedViews: Number(s.reported_views ?? 0),
             proofScreenshotUrl: s.proof_screenshot_url ?? null,
+            draftVideoUrl: s.draft_video_url ?? null,
             verificationMethod: s.verification_method ?? "pending",
             accruedMinor: Number(s.accrued_minor ?? 0),
             rejectionReason: s.rejection_reason,
