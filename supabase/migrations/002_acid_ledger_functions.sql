@@ -412,3 +412,22 @@ BEGIN
     RETURN jsonb_build_object('status', p_outcome, 'tx_id', v_tx_id);
 END;
 $$;
+
+-- Restrict all SECURITY DEFINER financial RPCs to server-side service_role only
+REVOKE ALL ON FUNCTION public.ensure_wallet_account(TEXT, UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ensure_wallet_account(TEXT, UUID, TEXT, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.fund_campaign_escrow(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fund_campaign_escrow(UUID, TEXT, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.record_view_snapshot_and_accrue(UUID, TEXT, BIGINT, BIGINT, BIGINT, BIGINT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_view_snapshot_and_accrue(UUID, TEXT, BIGINT, BIGINT, BIGINT, BIGINT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.release_user_pending_balance(UUID, TEXT, BIGINT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_user_pending_balance(UUID, TEXT, BIGINT, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.request_withdrawal_lock(UUID, TEXT, BIGINT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.request_withdrawal_lock(UUID, TEXT, BIGINT, TEXT, TEXT, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION public.finalize_withdrawal(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.finalize_withdrawal(UUID, TEXT, TEXT) TO service_role;

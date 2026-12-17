@@ -367,53 +367,51 @@ ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 -- Public read policies (safe non-sensitive marketplace visibility)
 CREATE POLICY "Public profiles readable unless private" ON public.profiles
-    FOR SELECT USING (is_private_profile = FALSE OR auth.uid() = id);
-CREATE POLICY "Users update own profile" ON public.profiles
-    FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
+    FOR SELECT USING (is_private_profile = FALSE OR (select auth.uid()) = id);
 
 CREATE POLICY "Public campaigns readable" ON public.campaigns
     FOR SELECT USING (
         (visibility = 'public' AND status IN ('active', 'budget_exhausted', 'ended', 'completed'))
-        OR EXISTS (SELECT 1 FROM public.org_members m WHERE m.org_id = campaigns.org_id AND m.user_id = auth.uid())
+        OR EXISTS (SELECT 1 FROM public.org_members m WHERE m.org_id = campaigns.org_id AND m.user_id = (select auth.uid()))
     );
 CREATE POLICY "Public campaign budgets readable" ON public.campaign_budgets
     FOR SELECT USING (
-        EXISTS (SELECT 1 FROM public.campaigns c WHERE c.id = campaign_budgets.campaign_id AND (c.visibility = 'public' OR EXISTS (SELECT 1 FROM public.org_members m WHERE m.org_id = c.org_id AND m.user_id = auth.uid())))
+        EXISTS (SELECT 1 FROM public.campaigns c WHERE c.id = campaign_budgets.campaign_id AND (c.visibility = 'public' OR EXISTS (SELECT 1 FROM public.org_members m WHERE m.org_id = c.org_id AND m.user_id = (select auth.uid()))))
     );
 
-CREATE POLICY "Users manage own social accounts" ON public.social_accounts
-    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users read own social accounts" ON public.social_accounts
+    FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
+CREATE POLICY "Users delete own social accounts" ON public.social_accounts
+    FOR DELETE TO authenticated USING ((select auth.uid()) = user_id);
 
 CREATE POLICY "Users view own participations or org campaigns" ON public.campaign_participations
-    FOR SELECT USING (
-        auth.uid() = user_id
-        OR EXISTS (SELECT 1 FROM public.campaigns c JOIN public.org_members m ON m.org_id = c.org_id WHERE c.id = campaign_participations.campaign_id AND m.user_id = auth.uid())
+    FOR SELECT TO authenticated USING (
+        (select auth.uid()) = user_id
+        OR EXISTS (SELECT 1 FROM public.campaigns c JOIN public.org_members m ON m.org_id = c.org_id WHERE c.id = campaign_participations.campaign_id AND m.user_id = (select auth.uid()))
     );
-CREATE POLICY "Users join campaigns" ON public.campaign_participations
-    FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Submissions readable by owner, org, or approved public feed" ON public.content_submissions
     FOR SELECT USING (
-        auth.uid() = user_id
+        (select auth.uid()) = user_id
         OR status IN ('approved', 'tracking', 'completed')
-        OR EXISTS (SELECT 1 FROM public.campaigns c JOIN public.org_members m ON m.org_id = c.org_id WHERE c.id = content_submissions.campaign_id AND m.user_id = auth.uid())
+        OR EXISTS (SELECT 1 FROM public.campaigns c JOIN public.org_members m ON m.org_id = c.org_id WHERE c.id = content_submissions.campaign_id AND m.user_id = (select auth.uid()))
     );
 
 CREATE POLICY "Users read own wallets" ON public.wallet_accounts
-    FOR SELECT USING (owner_type = 'user' AND owner_id = auth.uid());
+    FOR SELECT TO authenticated USING (owner_type = 'user' AND owner_id = (select auth.uid()));
 
 CREATE POLICY "Users read own withdrawals" ON public.withdrawal_requests
-    FOR SELECT USING (auth.uid() = user_id);
+    FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 CREATE POLICY "Users manage own notifications" ON public.notifications
-    FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+    FOR ALL TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
 
 CREATE POLICY "Org members read own orgs" ON public.organizations
-    FOR SELECT USING (
-        owner_id = auth.uid()
-        OR EXISTS (SELECT 1 FROM public.org_members m WHERE m.org_id = organizations.id AND m.user_id = auth.uid())
+    FOR SELECT TO authenticated USING (
+        owner_id = (select auth.uid())
+        OR EXISTS (SELECT 1 FROM public.org_members m WHERE m.org_id = organizations.id AND m.user_id = (select auth.uid()))
     );
 CREATE POLICY "Users create own orgs" ON public.organizations
-    FOR INSERT WITH CHECK (owner_id = auth.uid());
+    FOR INSERT TO authenticated WITH CHECK (owner_id = (select auth.uid()));
 CREATE POLICY "Org members read memberships" ON public.org_members
-    FOR SELECT USING (user_id = auth.uid());
+    FOR SELECT TO authenticated USING (user_id = (select auth.uid()));
