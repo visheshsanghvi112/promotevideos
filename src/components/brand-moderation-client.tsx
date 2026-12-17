@@ -201,13 +201,13 @@ export function BrandModerationClient({
     }
   }
 
-  async function triggerSync(submissionId: string, simulateViews?: number) {
+  async function triggerSync(submissionId: string) {
     setBusyId(submissionId);
     try {
       const res = await fetch("/api/cron/sync-views", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ submissionId, ...(simulateViews !== undefined ? { simulateViews } : {}) }),
+        body: JSON.stringify({ submissionId }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -620,17 +620,15 @@ export function BrandModerationClient({
                       </Button>
                     </div>
                   )}
-                  {(s.status === "approved" || s.status === "tracking") && (
+                  {(s.status === "approved" || s.status === "tracking") && s.platform === "youtube" && (
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={busyId === s.id}
-                      onClick={() =>
-                        s.platform === "youtube" ? triggerSync(s.id) : triggerSync(s.id, 2500)
-                      }
+                      onClick={() => triggerSync(s.id)}
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
-                      {s.platform === "youtube" ? "Sync YouTube API" : "Simulate +2.5k"}
+                      Sync YouTube API
                     </Button>
                   )}
                 </div>

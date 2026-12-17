@@ -30,7 +30,8 @@ import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { useTheme } from "./theme-provider";
 import { Button, cn } from "./ui/button";
-import { Badge, Card } from "./ui/card";
+import { Card } from "./ui/card";
+import { VeloLogo } from "./velo-logo";
 
 interface NotificationRow {
   id: string;
@@ -179,14 +180,9 @@ export function AppShell({
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
             <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
-                V
-              </span>
-              <span className="text-base">Velo</span>
+              <VeloLogo size={28} />
+              <span className="text-base tracking-[-0.02em]">Velo</span>
             </Link>
-            <Badge tone="neutral" className="hidden sm:inline-flex">
-              Escrow Marketplace
-            </Badge>
             {!showSidebar && (
               <nav className="ml-4 hidden items-center gap-1 md:flex">
                 {publicTopLinks.map((link) => (
@@ -358,29 +354,58 @@ export function AppShell({
         {/* Desktop Sidebar (Authenticated Workspace & Inner Routes) */}
         {showSidebar && (
           <aside className="hidden w-56 shrink-0 lg:block">
-          <nav className="sticky top-20 space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active =
-                item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all",
-                    active
-                      ? "bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/20"
-                      : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
-                  )}
-                >
-                  <Icon className={cn("h-4 w-4", active ? "text-[var(--accent)]" : "text-[var(--text-secondary)]")} />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
+            <div className="sticky top-20 flex flex-col justify-between gap-6">
+              <nav className="space-y-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all",
+                        active
+                          ? "border border-[var(--accent)]/20 bg-[var(--accent-soft)] text-[var(--accent)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
+                      )}
+                    >
+                      <Icon className={cn("h-4 w-4", active ? "text-[var(--accent)]" : "text-[var(--text-secondary)]")} />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              {session.user && (
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-card)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <Link href={`/u/${session.user.username}`} className="flex min-w-0 items-center gap-2.5 hover:opacity-85">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-xs font-semibold uppercase text-[var(--accent)]">
+                        {session.user.displayName.slice(0, 2)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                          {session.user.displayName}
+                        </p>
+                        <p className="truncate text-[11px] capitalize text-[var(--text-secondary)]">
+                          @{session.user.username} · {activeRole}
+                        </p>
+                      </div>
+                    </Link>
+                    <Link
+                      href="/settings"
+                      aria-label="Account Settings"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    >
+                      <Settings className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
         )}
 
         {/* Mobile Drawer */}

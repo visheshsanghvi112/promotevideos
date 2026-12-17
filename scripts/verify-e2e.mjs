@@ -520,9 +520,12 @@ async function run() {
         await admin.from("wallet_accounts").update({ balance_minor: bal }).eq("id", platWallet.id);
       }
     }
-    if (creatorId) await admin.from("audit_logs").delete().eq("actor_id", creatorId);
-    if (brandId) await admin.from("audit_logs").delete().eq("actor_id", brandId);
-    if (adminId) await admin.from("audit_logs").delete().eq("actor_id", adminId);
+    const testUserIds = [creatorId, brandId, adminId].filter(Boolean);
+    if (testUserIds.length > 0) {
+      await admin.from("audit_logs").delete().in("actor_id", testUserIds);
+      await admin.from("fraud_flags").delete().in("resolved_by", testUserIds);
+      await admin.from("submission_appeals").delete().in("reviewed_by", testUserIds);
+    }
     if (campaignId) await admin.from("payment_orders").delete().eq("campaign_id", campaignId);
     if (campaignId) await admin.from("campaigns").delete().eq("id", campaignId);
     if (orgId) await admin.from("organizations").delete().eq("id", orgId);

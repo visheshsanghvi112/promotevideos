@@ -1,7 +1,6 @@
 import { CheckCircle2, XCircle } from "lucide-react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
-import { SeedButton } from "@/components/seed-button";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getViewerSession } from "@/lib/data-service";
@@ -93,7 +92,7 @@ export default async function SetupPage() {
             <div>
               <h2 className="font-semibold">Marketplace Database Status</h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                {campaignsCount} active/seeded campaign(s) currently in PostgreSQL ·{" "}
+                {campaignsCount} live campaign(s) currently in PostgreSQL ·{" "}
                 <Link href="/api/health" className="text-[var(--accent)] hover:underline">
                   Inspect /api/health JSON
                 </Link>
@@ -101,7 +100,9 @@ export default async function SetupPage() {
             </div>
             {session.user ? (
               campaignsCount === 0 ? (
-                <SeedButton />
+                <Link href="/brand/new">
+                  <Button size="sm">Launch First Campaign</Button>
+                </Link>
               ) : (
                 <Link href="/campaigns">
                   <Button size="sm" variant="outline">Browse Campaigns</Button>
@@ -109,7 +110,7 @@ export default async function SetupPage() {
               )
             ) : (
               <Link href="/auth">
-                <Button size="sm">Sign in to Seed / Launch</Button>
+                <Button size="sm">Sign in to Launch</Button>
               </Link>
             )}
           </div>

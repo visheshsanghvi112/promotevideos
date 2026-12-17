@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Search, Users } from "lucide-react";
+import { ArrowUpRight, Search } from "lucide-react";
 import type { PublicCreatorRow } from "@/app/users/page";
 import { formatCompactNumber } from "@/lib/format";
 import { Badge, Card } from "./ui/card";
@@ -61,6 +61,9 @@ export function UsersDirectoryClient({ creators }: { creators: PublicCreatorRow[
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-secondary)]" />
             <input
+              id="creator-search"
+              name="creator-search"
+              aria-label="Search creators by handle or niche"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search creators by handle or niche..."
@@ -68,6 +71,9 @@ export function UsersDirectoryClient({ creators }: { creators: PublicCreatorRow[
             />
           </div>
           <select
+            id="creator-sort"
+            name="creator-sort"
+            aria-label="Sort creators"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
             className="h-10 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
@@ -81,7 +87,9 @@ export function UsersDirectoryClient({ creators }: { creators: PublicCreatorRow[
 
       {filtered.length === 0 ? (
         <Card className="p-10 text-center text-sm text-[var(--text-secondary)]">
-          No public creators found matching &ldquo;{query}&rdquo;.
+          {creators.length === 0
+            ? "No public creators registered yet."
+            : `No public creators found matching "${query}".`}
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -128,10 +136,7 @@ export function UsersDirectoryClient({ creators }: { creators: PublicCreatorRow[
                   </div>
                   <div>
                     <span className="text-[var(--text-secondary)]">Pages</span>
-                    <p className="inline-flex items-center gap-1 font-semibold">
-                      <Users className="h-3 w-3 text-[var(--accent)]" />
-                      {c.pagesCount}
-                    </p>
+                    <p className="font-semibold">{c.pagesCount}</p>
                   </div>
                 </div>
               </Card>

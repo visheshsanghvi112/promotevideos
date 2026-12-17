@@ -32,12 +32,6 @@ export default async function LeaderboardPage() {
       }
       leaders = Array.from(agg.values()).sort((a, b) => b.views - a.views);
     }
-  } else {
-    leaders = [
-      { username: "rohan_clips", views: 412000, earnedMinor: 7416000, posts: 14 },
-      { username: "a***a", views: 289000, earnedMinor: 5202000, posts: 9 },
-      { username: "dev_b2b", views: 148000, earnedMinor: 6660000, posts: 5 },
-    ];
   }
 
   const topThree = leaders.slice(0, 3);

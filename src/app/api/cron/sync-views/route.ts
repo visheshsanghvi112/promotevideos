@@ -24,7 +24,7 @@ async function fetchYouTubeStats(videoIds: string[]): Promise<Map<string, { view
   return map;
 }
 
-async function handleSync(req: Request, bodyOverride?: { submissionId?: string; simulateViews?: number }) {
+async function handleSync(req: Request, bodyOverride?: { submissionId?: string }) {
   const supabase = await createServerSupabase();
   const admin = createAdminSupabase();
   if (!supabase || !admin) {
@@ -56,19 +56,15 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string; 
     callerIsAdmin = profile?.role === "admin";
   }
 
-  const body = bodyOverride ?? (await req.json().catch(() => ({})));
+  const body = (bodyOverride ?? (await req.json().catch(() => ({})))) as Record<string, unknown>;
   const submissionIdFilter = typeof body?.submissionId === "string" ? body.submissionId : null;
-  const simulateIncrement = typeof body?.simulateViews === "number" ? body.simulateViews : null;
 
-  // Never allow creators or unprivileged accounts to inject synthetic simulateViews
-  if (simulateIncrement !== null) {
-    const allowSim = process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_SIMULATION === "true";
-    if (!allowSim || (!cronValid && !callerIsAdmin)) {
-      return NextResponse.json(
-        { error: "Synthetic view simulation is restricted to authorized non-production admin tests." },
-        { status: 403 }
-      );
-    }
+  // Never allow synthetic view simulation — only verified YouTube API or Brand-reviewed Insights Proofs
+  if (body && "simulateViews" in body && body.simulateViews !== undefined) {
+    return NextResponse.json(
+      { error: "Synthetic view simulation is disabled. Use live YouTube Data API sync or Brand Insights Proof verification." },
+      { status: 403 }
+    );
   }
 
   let query = admin
@@ -124,15 +120,10 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string; 
     const ytId = sub.canonical_post_id.replace("yt:", "");
     const liveYt = ytMap.get(ytId);
 
-    if (liveYt && simulateIncrement === null) {
+    if (liveYt) {
       nextViews = liveYt.views;
       nextLikes = liveYt.likes;
       nextComments = liveYt.comments;
-    } else if (simulateIncrement !== null) {
-      // Explicit prototype simulation triggered by moderator test control
-      nextViews += simulateIncrement;
-      nextLikes += Math.round(simulateIncrement * 0.045);
-      nextComments += Math.round(simulateIncrement * 0.004);
     } else {
       // Non-YouTube platforms wait for Creator Insights Proof + Brand/Admin verification (no GST/Meta app block)
       results.push({
@@ -159,7 +150,7 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string; 
     await admin
       .from("content_submissions")
       .update({
-        verification_method: liveYt ? "youtube_api" : "simulated_test",
+        verification_method: "youtube_api",
         updated_at: new Date().toISOString(),
       })
       .eq("id", sub.id);

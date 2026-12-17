@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CampaignDetailClient } from "@/components/campaign-detail-client";
 import { getViewerSession, listPublicCampaigns } from "@/lib/data-service";
-import { DEMO_CAMPAIGNS } from "@/lib/demo-data";
 import { maskUsername } from "@/lib/format";
 import { createAdminSupabase, createServerSupabase } from "@/lib/supabase/server";
 
@@ -19,13 +18,10 @@ export default async function CampaignDetailPage({
     listPublicCampaigns(),
   ]);
 
-  const liveMatch = campaigns.find((c) => c.slug === slug);
-  const sampleMatch = !liveMatch ? DEMO_CAMPAIGNS.find((c) => c.slug === slug) : undefined;
-  const campaign = liveMatch ?? sampleMatch;
+  const campaign = campaigns.find((c) => c.slug === slug);
   if (!campaign) {
     notFound();
   }
-  const isSamplePreview = Boolean(sampleMatch);
 
   let hasJoined = false;
   let isBookmarked = false;
@@ -122,7 +118,7 @@ export default async function CampaignDetailPage({
       <CampaignDetailClient
         campaign={campaign}
         isLoggedIn={Boolean(session.user)}
-        isPreviewMode={session.mode === "preview" || isSamplePreview}
+        isPreviewMode={session.mode === "preview"}
         hasJoined={hasJoined}
         initialBookmarked={isBookmarked}
         initialTrackingLink={initialTrackingLink}

@@ -69,31 +69,6 @@ export default async function UsersDirectoryPage() {
         })
         .sort((a, b) => b.totalFollowers - a.totalFollowers);
     }
-  } else {
-    creators = [
-      {
-        id: "demo-1",
-        username: "rohan_clips",
-        displayName: "Rohan Verma",
-        avatarUrl: null,
-        bio: "Fintech & SaaS short-form editor across YouTube Shorts and Instagram Reels.",
-        xpPoints: 1450,
-        pagesCount: 4,
-        totalFollowers: 285000,
-        totalViews: 412000,
-      },
-      {
-        id: "demo-2",
-        username: "dev_b2b",
-        displayName: "Ananya Nair",
-        avatarUrl: null,
-        bio: "Developer tooling & cloud infrastructure content on LinkedIn and YouTube.",
-        xpPoints: 920,
-        pagesCount: 2,
-        totalFollowers: 64000,
-        totalViews: 148000,
-      },
-    ];
   }
 
   return (

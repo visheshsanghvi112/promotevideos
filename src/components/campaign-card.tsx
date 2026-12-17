@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Eye, ShieldCheck, Users } from "lucide-react";
-import type { CampaignDTO } from "@/lib/demo-data";
+import type { CampaignDTO } from "@/lib/types";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { PlatformBadge } from "./platform-badge";
 import { Badge, Card } from "./ui/card";

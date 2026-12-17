@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Bookmark, Search } from "lucide-react";
-import type { CampaignDTO } from "@/lib/demo-data";
+import type { CampaignDTO } from "@/lib/types";
 import { CampaignCard } from "./campaign-card";
 import { Card } from "./ui/card";
 import { cn } from "./ui/button";

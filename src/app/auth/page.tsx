@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/env";
 import { Button, cn } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { VeloLogo } from "@/components/velo-logo";
 
 function AuthFormInner() {
   const router = useRouter();
@@ -17,8 +18,8 @@ function AuthFormInner() {
     searchParams.get("tab") === "register"
       ? "register"
       : searchParams.get("tab") === "magic"
-      ? "magic"
-      : "login";
+        ? "magic"
+        : "login";
   const callbackError = searchParams.get("error");
 
   const [tab, setTab] = useState<"login" | "register" | "magic">(initialTab);
@@ -125,9 +126,7 @@ function AuthFormInner() {
         >
           <div className="space-y-5">
             <Link href="/" className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-white">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500 text-xs font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]">
-                V
-              </span>
+              <VeloLogo size={32} />
               <span className="text-lg">Velo</span>
             </Link>
             <h2 className="text-2xl font-semibold tracking-tight leading-snug">
@@ -137,21 +136,25 @@ function AuthFormInner() {
               One workspace to join CPM campaigns, verify views, moderate clips, and withdraw via UPI, Bank IMPS, or USDC.
             </p>
 
-            {/* Floating Frosted Payout Card Preview */}
-            <div className="rounded-2xl border border-white/12 bg-white/[0.06] p-4 backdrop-blur-md">
-              <div className="flex items-center justify-between text-[11px] text-slate-300">
-                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Settled via UPI
-                </span>
-                <span className="tabular-nums text-slate-400">102.4K verified views</span>
+            {/* Real Platform Verification & Ledger Mechanics Card (Zero Dummy Numbers) */}
+            <div className="space-y-3 rounded-2xl border border-white/12 bg-white/[0.06] p-4 backdrop-blur-md">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-blue-300">
+                Verified Infrastructure
+              </p>
+              <div className="space-y-2.5 text-xs text-slate-200">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span>YouTube Data API v3 view sync &amp; Insights Proof moderation</span>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span>Atomic PostgreSQL double-entry escrow &amp; T+7 clearance holds</span>
+                </div>
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span>Razorpay Checkout funding + UPI, IMPS &amp; USDC withdrawals</span>
+                </div>
               </div>
-              <p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-white">
-                ₹18,432.00
-              </p>
-              <p className="mt-1 text-[11px] text-slate-400">
-                FinFlow AI Shorts · Double-Entry Verified
-              </p>
             </div>
           </div>
 
@@ -173,147 +176,145 @@ function AuthFormInner() {
         <Card className="w-full p-7 lg:col-span-7">
           <div className="mb-6 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 font-semibold lg:hidden">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
-                V
-              </span>
+              <VeloLogo size={28} />
               <span>Velo</span>
             </Link>
             <span className="hidden text-xs font-medium text-[var(--text-secondary)] lg:inline">
               Workspace Access
             </span>
-          <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
-            {(["login", "register", "magic"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => {
-                  setTab(t);
-                  setMagicSent(false);
-                }}
-                className={cn(
-                  "rounded-lg px-3 py-1 text-xs font-medium capitalize cursor-pointer",
-                  tab === t
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                    : "text-[var(--text-secondary)]"
-                )}
-              >
-                {t === "magic" ? "Magic link" : t}
-              </button>
-            ))}
+            <div className="flex rounded-xl bg-[var(--bg-subtle)] p-0.5">
+              {(["login", "register", "magic"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    setTab(t);
+                    setMagicSent(false);
+                  }}
+                  className={cn(
+                    "rounded-lg px-3 py-1 text-xs font-medium capitalize cursor-pointer",
+                    tab === t
+                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                      : "text-[var(--text-secondary)]"
+                  )}
+                >
+                  {t === "magic" ? "Magic link" : t}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
 
-        <h1 className="text-xl font-semibold tracking-tight">
-          {tab === "login"
-            ? "Sign in to your workspace"
-            : tab === "magic"
-            ? "Passwordless sign-in"
-            : "Create your Velo account"}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          {tab === "login"
-            ? "Access your Creator wallet, Brand campaigns, or Admin ledger."
-            : tab === "magic"
-            ? "We will email you a one-click sign-in link."
-            : "Choose your starting role—you can switch workspaces anytime."}
-        </p>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {tab === "login"
+              ? "Sign in to your workspace"
+              : tab === "magic"
+                ? "Passwordless sign-in"
+                : "Create your Velo account"}
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {tab === "login"
+              ? "Access your Creator wallet, Brand campaigns, or Admin ledger."
+              : tab === "magic"
+                ? "We will email you a one-click sign-in link."
+                : "Choose your starting role—you can switch workspaces anytime."}
+          </p>
 
-        {callbackError && (
-          <div className="mt-4 rounded-xl bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]">
-            {callbackError}
-          </div>
-        )}
-
-        {magicSent && tab === "magic" && (
-          <div className="mt-4 rounded-xl bg-[var(--status-positive-bg)] p-3 text-xs text-[var(--status-positive)]">
-            Magic link sent to <strong>{email}</strong>. Click the link in your email to sign in.
-          </div>
-        )}
-
-        {!configured && (
-          <div className="mt-4 rounded-xl bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
-            Supabase is not connected yet. See <Link href="/setup" className="underline font-semibold">/setup</Link> to paste your free-tier keys.
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          {tab === "register" && (
-            <>
-              <div>
-                <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-                  I am joining as
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRole("creator")}
-                    className={cn(
-                      "flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-medium cursor-pointer",
-                      role === "creator"
-                        ? "border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]"
-                        : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                    )}
-                  >
-                    <Sparkles className="h-4 w-4 text-[var(--accent)]" />
-                    <div>
-                      <p className="font-semibold text-[var(--text-primary)]">Creator</p>
-                      <p className="text-[11px] text-[var(--text-secondary)]">Post clips &amp; earn</p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole("brand")}
-                    className={cn(
-                      "flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-medium cursor-pointer",
-                      role === "brand"
-                        ? "border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]"
-                        : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                    )}
-                  >
-                    <Briefcase className="h-4 w-4 text-[var(--accent)]" />
-                    <div>
-                      <p className="font-semibold text-[var(--text-primary)]">Brand</p>
-                      <p className="text-[11px] text-[var(--text-secondary)]">Launch campaigns</p>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="auth-username" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                  Username
-                </label>
-                <input
-                  id="auth-username"
-                  name="username"
-                  autoComplete="username"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="rohan_clips"
-                  pattern="^[a-zA-Z0-9_-]{3,32}$"
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-                />
-              </div>
-            </>
+          {callbackError && (
+            <div className="mt-4 rounded-xl bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]">
+              {callbackError}
+            </div>
           )}
 
-          <div>
-            <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Email
-            </label>
-            <input
-              id="auth-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-            />
-          </div>
+          {magicSent && tab === "magic" && (
+            <div className="mt-4 rounded-xl bg-[var(--status-positive-bg)] p-3 text-xs text-[var(--status-positive)]">
+              Magic link sent to <strong>{email}</strong>. Click the link in your email to sign in.
+            </div>
+          )}
+
+          {!configured && (
+            <div className="mt-4 rounded-xl bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
+              Supabase is not connected yet. See <Link href="/setup" className="underline font-semibold">/setup</Link> to paste your free-tier keys.
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {tab === "register" && (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
+                    I am joining as
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRole("creator")}
+                      className={cn(
+                        "flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-medium cursor-pointer",
+                        role === "creator"
+                          ? "border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]"
+                          : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                      )}
+                    >
+                      <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+                      <div>
+                        <p className="font-semibold text-[var(--text-primary)]">Creator</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">Post clips &amp; earn</p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRole("brand")}
+                      className={cn(
+                        "flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-medium cursor-pointer",
+                        role === "brand"
+                          ? "border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]"
+                          : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
+                      )}
+                    >
+                      <Briefcase className="h-4 w-4 text-[var(--accent)]" />
+                      <div>
+                        <p className="font-semibold text-[var(--text-primary)]">Brand</p>
+                        <p className="text-[11px] text-[var(--text-secondary)]">Launch campaigns</p>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="auth-username" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                    Username
+                  </label>
+                  <input
+                    id="auth-username"
+                    name="username"
+                    autoComplete="username"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="rohan_clips"
+                    pattern="^[a-zA-Z0-9_-]{3,32}$"
+                    className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+              </>
+            )}
+
+            <div>
+              <label htmlFor="auth-email" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                Email
+              </label>
+              <input
+                id="auth-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+              />
+            </div>
 
           {tab !== "magic" && (
             <div>
@@ -389,6 +390,18 @@ function AuthFormInner() {
           </svg>
           Continue with Google
         </Button>
+
+        <p className="mt-5 text-center text-[11px] text-[var(--text-secondary)]">
+          By continuing you agree to our{" "}
+          <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
+            Privacy Policy
+          </Link>
+          .
+        </p>
         </Card>
       </div>
     </div>

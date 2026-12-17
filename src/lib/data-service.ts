@@ -1,6 +1,6 @@
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
 import { isSupabaseConfigured, getPublicEnvStatus, isAdminEmail } from "@/lib/env";
-import { DEMO_CAMPAIGNS, type CampaignDTO } from "@/lib/demo-data";
+import type { CampaignDTO } from "@/lib/types";
 
 export interface ViewerSession {
   mode: "live" | "preview";
@@ -125,11 +125,11 @@ export async function getViewerSession(): Promise<ViewerSession> {
 
 export async function listPublicCampaigns(): Promise<CampaignDTO[]> {
   if (!isSupabaseConfigured()) {
-    return DEMO_CAMPAIGNS;
+    return [];
   }
 
   const supabase = createAdminSupabase() ?? (await createServerSupabase());
-  if (!supabase) return DEMO_CAMPAIGNS;
+  if (!supabase) return [];
 
   const { data: rows, error } = await supabase
     .from("campaigns")

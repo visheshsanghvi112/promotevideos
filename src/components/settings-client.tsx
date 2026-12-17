@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+import { Switch } from "./ui/switch";
 
 export function SettingsClient({
   user,
@@ -343,18 +344,17 @@ export function SettingsClient({
             />
           </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] p-3 sm:col-span-2">
+          <div className="flex items-center justify-between rounded-xl border border-[var(--border-hairline)] p-3.5 sm:col-span-2">
             <div>
               <p className="text-sm font-medium">Private Profile</p>
               <p className="text-xs text-[var(--text-secondary)]">
                 Masks your username (e.g., r***n) on public leaderboards and live feeds.
               </p>
             </div>
-            <input
-              type="checkbox"
+            <Switch
               checked={isPrivateProfile}
-              onChange={(e) => setIsPrivateProfile(e.target.checked)}
-              className="h-4 w-4"
+              onCheckedChange={setIsPrivateProfile}
+              aria-label="Private Profile"
             />
           </div>
 

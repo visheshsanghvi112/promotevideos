@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -223,9 +224,9 @@ export function WalletClient({
         </div>
       </div>
 
-      {/* 4 Segregated Balance Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card interactive className="p-5">
+      {/* Segmented Balance Bucket Bar (Unified Ledger Strip) */}
+      <Card className="grid divide-y divide-[var(--border-hairline)] overflow-hidden p-0 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+        <div className="p-5">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Available to withdraw</span>
             <CheckCircle2 className="h-4 w-4 text-[var(--status-positive)]" />
@@ -234,9 +235,9 @@ export function WalletClient({
             {formatMoney(wallet.availableMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Min withdrawal ₹500.00</p>
-        </Card>
+        </div>
 
-        <Card interactive className="p-5">
+        <div className="p-5 sm:border-l sm:border-[var(--border-hairline)] lg:border-l-0">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Pending hold (T+7)</span>
             <Clock className="h-4 w-4 text-[var(--status-warning)]" />
@@ -245,9 +246,9 @@ export function WalletClient({
             {formatMoney(wallet.pendingMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Releases after verification hold</p>
-        </Card>
+        </div>
 
-        <Card interactive className="p-5">
+        <div className="p-5 sm:border-t sm:border-[var(--border-hairline)] lg:border-t-0">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>In withdrawal clearing</span>
             <Lock className="h-4 w-4 text-[var(--accent)]" />
@@ -256,9 +257,9 @@ export function WalletClient({
             {formatMoney(wallet.clearingMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Locked pending rail settlement</p>
-        </Card>
+        </div>
 
-        <Card interactive className="p-5">
+        <div className="p-5 sm:border-t sm:border-l sm:border-[var(--border-hairline)] lg:border-t-0 lg:border-l-0">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Reserved / disputed</span>
             <ShieldAlert className="h-4 w-4 text-[var(--text-secondary)]" />
@@ -267,8 +268,8 @@ export function WalletClient({
             {formatMoney(wallet.reservedMinor, "INR")}
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Held if review flagged</p>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       {/* Tactile Rail Selector & Withdraw Panel */}
       {showWithdraw && (
@@ -329,9 +330,31 @@ export function WalletClient({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                  Amount (INR)
-                </label>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                    Amount (INR)
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: "₹500", val: "500" },
+                      { label: "₹1K", val: "1000" },
+                      { label: "₹5K", val: "5000" },
+                      {
+                        label: "Max",
+                        val: String(Math.max(500, Math.floor(wallet.availableMinor / 100))),
+                      },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setAmountInr(preset.val)}
+                        className="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <input
                   type="number"
                   min={500}
@@ -455,9 +478,20 @@ export function WalletClient({
           });
           if (rows.length === 0) {
             return (
-              <p className="text-sm text-[var(--text-secondary)]">
-                No ledger entries match this filter yet.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <p className="text-sm text-[var(--text-secondary)]">
+                  {ledgerHistory.length === 0
+                    ? "No ledger entries yet. Accruals appear here automatically as views are verified."
+                    : "No ledger entries match this filter."}
+                </p>
+                {ledgerHistory.length === 0 && (
+                  <Link href="/campaigns">
+                    <Button size="sm" variant="outline">
+                      Explore active campaigns
+                    </Button>
+                  </Link>
+                )}
+              </div>
             );
           }
           return (

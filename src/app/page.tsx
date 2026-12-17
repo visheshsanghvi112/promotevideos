@@ -4,11 +4,9 @@ import { AppShell } from "@/components/app-shell";
 import { CampaignCard } from "@/components/campaign-card";
 import { HeroPayoutSimulator } from "@/components/hero-payout-simulator";
 import { PerformanceChart } from "@/components/performance-chart";
-import { SeedButton } from "@/components/seed-button";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getViewerSession, listPublicCampaigns } from "@/lib/data-service";
-import { DEMO_CAMPAIGNS } from "@/lib/demo-data";
 import { buildSevenDaySeries, formatCompactNumber, formatMoney, getDaysAgoIso } from "@/lib/format";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -110,7 +108,6 @@ export default async function HomePage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {campaigns.length === 0 && <SeedButton />}
                 <Link href="/campaigns">
                   <Button variant="primary">Explore campaigns</Button>
                 </Link>
@@ -314,39 +311,39 @@ export default async function HomePage() {
             </div>
           </section>
         ) : (
-          /* Public Visitor Hero + Interactive Simulator */
-          <section className="space-y-6">
-            <div className="grid items-center gap-8 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-7 shadow-[var(--shadow-card)] sm:p-10 lg:grid-cols-12">
-              <div className="space-y-5 lg:col-span-7">
+          /* Public Visitor Open Editorial Hero + Interactive Payout Calculator */
+          <section className="space-y-10">
+            <div className="grid items-center gap-10 py-2 sm:py-4 lg:grid-cols-12">
+              <div className="space-y-6 lg:col-span-7">
                 <Badge tone="accent">
                   <Zap className="h-3 w-3" />
-                  Performance Creator &amp; Brand Marketplace
+                  Escrow-Backed Creator &amp; Brand Marketplace
                 </Badge>
-                <h1 className="text-3xl font-semibold tracking-[-0.03em] leading-[1.08] sm:text-5xl">
+                <h1 className="text-4xl font-semibold tracking-[-0.035em] leading-[1.06] sm:text-5xl">
                   Turn authentic reach into verified, escrow-backed payouts.
                 </h1>
                 <p className="max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
                   Brands fund transparent escrow pools in two minutes via Razorpay Checkout and review clips in one inbox. Creators see exact rules, view floors, and caps upfront—then withdraw via UPI, IMPS, or USDC.
                 </p>
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <Link href="/auth?tab=register">
-                    <Button size="md" variant="primary" className="h-10 px-4">
+                    <Button size="md" variant="primary" className="h-11 px-5">
                       Start as Creator
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
                   <Link href="/brand/new">
-                    <Button size="md" variant="outline" className="h-10 px-4">
+                    <Button size="md" variant="outline" className="h-11 px-5">
                       Launch Campaign
                     </Button>
                   </Link>
                   <Link href="/campaigns">
-                    <Button size="md" variant="ghost" className="h-10 px-3.5">
-                      Browse Pools ({(campaigns.length > 0 ? campaigns : DEMO_CAMPAIGNS).length})
+                    <Button size="md" variant="ghost" className="h-11 px-4">
+                      Browse Pools ({campaigns.length})
                     </Button>
                   </Link>
                 </div>
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--border-hairline)] pt-4 text-xs text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border-hairline)] pt-5 text-xs text-[var(--text-secondary)]">
                   <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5 text-[var(--status-positive)]" />
                     Double-entry PostgreSQL ledger
@@ -397,37 +394,48 @@ export default async function HomePage() {
           </section>
         )}
 
-        {/* Active Campaigns Grid (shows visual sample showcase when 0 live DB campaigns exist yet) */}
+        {/* Active Campaigns Grid (live Supabase pools only) */}
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold tracking-tight">
-                  {campaigns.length > 0 ? "Active Campaigns" : "Featured Campaign Formats"}
-                </h2>
-                {campaigns.length === 0 && <Badge tone="neutral">Sample Showcase</Badge>}
-              </div>
+              <h2 className="text-lg font-semibold tracking-tight">Active Campaigns</h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Transparent CPM &amp; hybrid pools with upfront eligibility and remaining budget visibility
+                Transparent CPM &amp; hybrid pools with upfront eligibility and remaining escrow visibility
               </p>
             </div>
-            <div className="flex items-center gap-3">
-              {campaigns.length === 0 && session.user && <SeedButton />}
-              <Link
-                href="/campaigns"
-                className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline"
-              >
-                View all
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
+            <Link
+              href="/campaigns"
+              className="inline-flex items-center gap-1 text-sm font-medium text-[var(--accent)] hover:underline"
+            >
+              View all
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {(campaigns.length > 0 ? campaigns : DEMO_CAMPAIGNS).slice(0, 6).map((c) => (
-              <CampaignCard key={c.id} campaign={c} />
-            ))}
-          </div>
+          {campaigns.length === 0 ? (
+            <Card className="flex flex-col items-center justify-between gap-4 p-8 text-center sm:flex-row sm:text-left">
+              <div className="space-y-1">
+                <h3 className="text-base font-semibold">No live campaigns open yet</h3>
+                <p className="max-w-lg text-xs text-[var(--text-secondary)]">
+                  Live campaigns appear here immediately once a brand funds an escrow pool via Razorpay Checkout or activates an invite-only brief.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                <Link href="/brand/new">
+                  <Button size="sm" variant="primary">Launch First Campaign</Button>
+                </Link>
+                <Link href="/auth?tab=register">
+                  <Button size="sm" variant="outline">Join as Creator</Button>
+                </Link>
+              </div>
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {campaigns.slice(0, 6).map((c) => (
+                <CampaignCard key={c.id} campaign={c} />
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </AppShell>

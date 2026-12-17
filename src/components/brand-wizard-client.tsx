@@ -9,6 +9,7 @@ import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+import { Switch } from "./ui/switch";
 
 export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean }) {
   const router = useRouter();
@@ -156,7 +157,7 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., FinFlow AI — January Shorts Push"
+              placeholder="e.g., Creator Launch Campaign"
               className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
             />
           </div>
@@ -358,18 +359,17 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
                 className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
               />
             </div>
-            <label className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs cursor-pointer">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs">
               <div>
                 <p className="font-semibold text-[var(--text-primary)]">Require Pre-Publish Draft URL</p>
                 <p className="text-[11px] text-[var(--text-secondary)]">Creators attach an unlisted draft link before approval</p>
               </div>
-              <input
-                type="checkbox"
+              <Switch
                 checked={requireDraftApproval}
-                onChange={(e) => setRequireDraftApproval(e.target.checked)}
-                className="h-4 w-4"
+                onCheckedChange={setRequireDraftApproval}
+                aria-label="Require Pre-Publish Draft URL"
               />
-            </label>
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Bookmark, Calculator, CheckCircle2, Copy, Download, Eye, Link2, Lock, ShieldCheck, Trophy, Users } from "lucide-react";
-import type { CampaignDTO } from "@/lib/demo-data";
+import type { CampaignDTO } from "@/lib/types";
 import { computeCumulativeEarningsMinor, formatCompactNumber, formatMoney } from "@/lib/format";
 import { FileUploadField } from "./file-upload";
 import { SubmissionProofUpdater } from "./submission-proof-updater";
