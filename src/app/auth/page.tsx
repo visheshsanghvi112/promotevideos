@@ -95,6 +95,30 @@ function AuthFormInner() {
       toast.error("Configure Supabase keys in .env.local first.");
       return;
     }
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseAnon) {
+      try {
+        const settingsRes = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+          headers: { apikey: supabaseAnon },
+        });
+        if (settingsRes.ok) {
+          const settings = (await settingsRes.json()) as {
+            external?: { google?: boolean };
+          };
+          if (settings.external?.google === false) {
+            toast.error(
+              "Google OAuth isn't enabled in Supabase Auth → Providers yet. Sign in with Email/Password or Magic Link, or add your Google Client ID & Secret in Supabase Dashboard."
+            );
+            return;
+          }
+        }
+      } catch {
+        // Fall through to normal OAuth redirect if settings probe fails
+      }
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
