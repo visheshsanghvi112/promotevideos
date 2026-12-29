@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
 import { PrintButton } from "@/components/print-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RoleRestrictedCard } from "@/components/ui/role-restricted-card";
 import { getViewerSession } from "@/lib/data-service";
 import { formatMoney } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
@@ -19,6 +21,16 @@ export default async function BrandInvoicePage({
   const session = await getViewerSession();
   const admin = createAdminSupabase();
   if (!admin) notFound();
+  if (session.user && !session.user.onboardingCompleted) {
+    redirect("/onboarding");
+  }
+  if (session.user && session.user.role === "creator") {
+    return (
+      <AppShell session={session}>
+        <RoleRestrictedCard requiredRole="brand" currentRole="creator" />
+      </AppShell>
+    );
+  }
   if (!session.user) {
     return (
       <div className="min-h-screen bg-[var(--bg-canvas)] px-4 py-16">

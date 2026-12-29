@@ -1,6 +1,7 @@
 import { Crown, Trophy } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { getViewerSession } from "@/lib/data-service";
 import { formatCompactNumber, formatMoney, maskUsername } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
@@ -48,18 +49,16 @@ export default async function LeaderboardPage() {
   return (
     <AppShell session={session}>
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Creator Leaderboard</h1>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Top creators ranked by verified cumulative views across active campaigns.
-            </p>
-          </div>
-          <Badge tone="accent">
-            <Trophy className="h-3.5 w-3.5" />
-            Live Rankings
-          </Badge>
-        </div>
+        <PageHeader
+          title="Creator Leaderboard"
+          subtitle="Top creators ranked by verified cumulative views across active campaigns."
+          badge={
+            <Badge tone="accent">
+              <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+              Live Rankings
+            </Badge>
+          }
+        />
 
         {/* Top 3 Podium */}
         {podiumOrder.length > 0 && (
@@ -117,36 +116,56 @@ export default async function LeaderboardPage() {
               No tracked submissions yet. Submit and verify clips to populate live rankings.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)]">
-                  <tr>
-                    <th className="px-5 py-3 font-medium">Rank</th>
-                    <th className="px-5 py-3 font-medium">Creator</th>
-                    <th className="px-5 py-3 font-medium text-right">Clips</th>
-                    <th className="px-5 py-3 font-medium text-right">Verified Views</th>
-                    <th className="px-5 py-3 font-medium text-right">Total Accrued</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
-                  {leaders.map((row, i) => (
-                    <tr key={`${row.username}-${i}`} className="hover:bg-[var(--bg-canvas)]/60 transition-colors">
-                      <td className="px-5 py-3.5 font-semibold tabular-nums">#{i + 1}</td>
-                      <td className="px-5 py-3.5 font-medium">{row.username}</td>
-                      <td className="px-5 py-3.5 text-right tabular-nums">
-                        <Badge tone="neutral">{row.posts}</Badge>
-                      </td>
-                      <td className="px-5 py-3.5 text-right tabular-nums">
-                        {formatCompactNumber(row.views)}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-semibold tabular-nums text-[var(--status-positive)]">
-                        {formatMoney(row.earnedMinor, "INR")}
-                      </td>
+            <>
+              <div className="divide-y divide-[var(--border-hairline)] md:hidden">
+                {leaders.map((row, i) => (
+                  <div key={`${row.username}-${i}`} className="flex items-center justify-between gap-3 p-4 text-xs">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="font-semibold tabular-nums text-[var(--text-secondary)]">#{i + 1}</span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold">{row.username}</p>
+                        <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                          {row.posts} clip(s) · {formatCompactNumber(row.views)} views
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-semibold tabular-nums text-[var(--status-positive)]">
+                      {formatMoney(row.earnedMinor, "INR")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)]">
+                    <tr>
+                      <th className="px-5 py-3 font-medium">Rank</th>
+                      <th className="px-5 py-3 font-medium">Creator</th>
+                      <th className="px-5 py-3 text-right font-medium">Clips</th>
+                      <th className="px-5 py-3 text-right font-medium">Verified Views</th>
+                      <th className="px-5 py-3 text-right font-medium">Total Accrued</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-hairline)]">
+                    {leaders.map((row, i) => (
+                      <tr key={`${row.username}-${i}`} className="transition-colors hover:bg-[var(--bg-canvas)]/60">
+                        <td className="px-5 py-3.5 font-semibold tabular-nums">#{i + 1}</td>
+                        <td className="px-5 py-3.5 font-medium">{row.username}</td>
+                        <td className="px-5 py-3.5 text-right tabular-nums">
+                          <Badge tone="neutral">{row.posts}</Badge>
+                        </td>
+                        <td className="px-5 py-3.5 text-right tabular-nums">
+                          {formatCompactNumber(row.views)}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums text-[var(--status-positive)]">
+                          {formatMoney(row.earnedMinor, "INR")}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Card>
       </div>

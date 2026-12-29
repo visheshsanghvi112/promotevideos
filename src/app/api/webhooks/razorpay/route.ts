@@ -22,9 +22,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Malformed JSON webhook body" }, { status: 400 });
   }
 
-  const paymentObj = (payload?.payload as { payment?: { entity?: { id?: string; order_id?: string } } } | undefined)
-    ?.payment?.entity;
-  const eventId = req.headers.get("x-razorpay-event-id") ?? paymentObj?.id ?? `${Date.now()}`;
+  const payloadObj = payload?.payload as {
+    payment?: { entity?: { id?: string; order_id?: string } };
+    payout?: { entity?: { id?: string; reference_id?: string; status_details?: { description?: string } } };
+  } | undefined;
+
+  const paymentObj = payloadObj?.payment?.entity;
+  const payoutObj = payloadObj?.payout?.entity;
+  const eventId = req.headers.get("x-razorpay-event-id") ?? paymentObj?.id ?? payoutObj?.id ?? `${Date.now()}`;
   const eventType = typeof payload?.event === "string" ? payload.event : "unknown";
 
   // Idempotent replay check
@@ -39,6 +44,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, status: "duplicate_ignored" });
   }
 
+  // Brand Checkout funding event
   if (eventType === "payment.captured") {
     const providerOrderId = paymentObj?.order_id;
     const providerPaymentId = paymentObj?.id;
@@ -56,6 +62,34 @@ export async function POST(req: Request) {
           p_provider_payment_id: providerPaymentId,
           p_idempotency_key: `rzp_wh_${providerPaymentId}`,
         });
+      }
+    }
+  }
+
+  // RazorpayX Creator Payout lifecycle events
+  if (eventType === "payout.processed" || eventType === "payout.reversed" || eventType === "payout.failed") {
+    const payoutId = payoutObj?.id;
+    const refWithdrawalId = payoutObj?.reference_id;
+    const outcome = eventType === "payout.processed" ? "settled" : "failed";
+
+    if (payoutId || refWithdrawalId) {
+      let wdQuery = admin.from("withdrawal_requests").select("id");
+      if (refWithdrawalId) wdQuery = wdQuery.eq("id", refWithdrawalId);
+      else if (payoutId) wdQuery = wdQuery.eq("provider_ref", payoutId);
+
+      const { data: wd } = await wdQuery.maybeSingle();
+      if (wd) {
+        await admin.rpc("finalize_withdrawal", {
+          p_withdrawal_id: wd.id,
+          p_outcome: outcome,
+          p_provider_ref: payoutId ?? "razorpayx_webhook",
+        });
+        if (outcome === "failed" && payoutObj?.status_details?.description) {
+          await admin
+            .from("withdrawal_requests")
+            .update({ failure_reason: payoutObj.status_details.description })
+            .eq("id", wd.id);
+        }
       }
     }
   }

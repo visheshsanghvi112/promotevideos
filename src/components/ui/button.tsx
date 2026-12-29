@@ -8,7 +8,7 @@ export function cn(...inputs: (string | undefined | null | false)[]) {
 }
 
 const buttonVariants = cva(
-  "inline-flex touch-manipulation items-center justify-center gap-2 rounded-xl text-sm font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex touch-manipulation items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
@@ -24,9 +24,9 @@ const buttonVariants = cva(
           "bg-[var(--status-danger)] text-white hover:opacity-90 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]",
       },
       size: {
-        sm: "h-8 px-3 text-xs rounded-lg",
-        md: "h-9 px-4 text-sm",
-        lg: "h-11 px-5 text-sm font-semibold",
+        sm: "min-h-9 px-3 text-xs rounded-lg",
+        md: "min-h-10 px-4 text-sm",
+        lg: "min-h-11 px-5 text-sm font-semibold",
       },
     },
     defaultVariants: {

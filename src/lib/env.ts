@@ -39,13 +39,19 @@ export function isAdminEmail(email?: string | null): boolean {
   return list.includes(email.trim().toLowerCase());
 }
 
+export function isRazorpayXPayoutConfigured(): boolean {
+  return isRazorpayConfigured() && Boolean(process.env.RAZORPAYX_ACCOUNT_NUMBER?.trim());
+}
+
 export function getPublicEnvStatus() {
   return {
     supabase: isSupabaseConfigured(),
     supabaseAdmin: isSupabaseAdminConfigured(),
     razorpayTest: isRazorpayConfigured(),
+    razorpayXPayouts: isRazorpayXPayoutConfigured(),
     razorpayWebhook: isRazorpayWebhookConfigured(),
     youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
     cronSecret: Boolean(process.env.CRON_SECRET),
+    adminConfigured: Boolean(process.env.ADMIN_EMAILS?.trim()),
   };
 }

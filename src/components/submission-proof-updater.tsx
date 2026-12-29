@@ -34,7 +34,7 @@ export function SubmissionProofUpdater({
   );
   const [saving, setSaving] = useState(false);
 
-  if (platform === "youtube" || status === "denied" || status === "clawed_back") {
+  if (platform === "youtube" || status === "draft" || status === "denied" || status === "clawed_back") {
     return null;
   }
 

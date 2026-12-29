@@ -8,12 +8,15 @@ import { ArrowLeft, Bookmark, Calculator, CheckCircle2, Copy, Download, Eye, Lin
 import type { CampaignDTO } from "@/lib/types";
 import { computeCumulativeEarningsMinor, formatCompactNumber, formatMoney } from "@/lib/format";
 import { FileUploadField } from "./file-upload";
+import { PublishDraftInline } from "./publish-draft-inline";
 import { SubmissionProofUpdater } from "./submission-proof-updater";
 import { Button, cn } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+import { FieldLabel, Input, Select } from "./ui/form";
 
 export function CampaignDetailClient({
   campaign,
+  viewerRole,
   isLoggedIn,
   isPreviewMode,
   hasJoined,
@@ -24,6 +27,7 @@ export function CampaignDetailClient({
   leaderboard,
 }: {
   campaign: CampaignDTO;
+  viewerRole: "creator" | "brand" | "admin" | null;
   isLoggedIn: boolean;
   isPreviewMode: boolean;
   hasJoined: boolean;
@@ -35,6 +39,7 @@ export function CampaignDetailClient({
     platform: string;
     post_url: string;
     status: string;
+    draft_status?: string;
     current_views: number;
     reported_views: number;
     proof_screenshot_url: string | null;
@@ -52,6 +57,9 @@ export function CampaignDetailClient({
     campaign.platforms.includes(a.platform as CampaignDTO["platforms"][number])
   );
   const [selectedAccountId, setSelectedAccountId] = useState(matchingAccounts[0]?.id ?? "");
+  const [submissionType, setSubmissionType] = useState<"draft" | "live">(
+    campaign.requireDraftApproval ? "draft" : "live"
+  );
   const [postUrl, setPostUrl] = useState("");
   const [title, setTitle] = useState("");
   const [draftVideoUrl, setDraftVideoUrl] = useState("");
@@ -123,6 +131,7 @@ export function CampaignDetailClient({
     }
   }
 
+  const isBrandAccount = viewerRole === "brand";
   const spentPct =
     campaign.fundedPoolMinor > 0
       ? Math.min(100, Math.round((campaign.accruedMinor / campaign.fundedPoolMinor) * 100))
@@ -170,7 +179,8 @@ export function CampaignDetailClient({
           campaignId: campaign.id,
           socialAccountId: account.id,
           platform: account.platform,
-          postUrl,
+          submissionType: campaign.requireDraftApproval ? submissionType : "live",
+          postUrl: submissionType === "draft" && campaign.requireDraftApproval ? "" : postUrl,
           title: title || undefined,
           proofScreenshotUrl: proofUrl ?? undefined,
           reportedViews: reportedViews.trim() ? Math.max(0, Math.floor(Number(reportedViews) || 0)) : undefined,
@@ -268,6 +278,37 @@ export function CampaignDetailClient({
             </p>
           </div>
 
+          {/* Mobile Quick Rate + Escrow + Join Summary (< lg) */}
+          <Card className="space-y-3 p-4 lg:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] text-[var(--text-secondary)]">Reward Rate</span>
+                <p className="text-lg font-semibold tabular-nums">
+                  {campaign.rewardModel === "fixed"
+                    ? formatMoney(campaign.fixedRewardMinor, campaign.currency)
+                    : `${formatMoney(campaign.cpmMinor, campaign.currency)} / 1k`}
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="text-[11px] text-[var(--text-secondary)]">Remaining Escrow</span>
+                <p className="text-sm font-semibold tabular-nums text-[var(--status-positive)]">
+                  {formatMoney(campaign.remainingPoolMinor, campaign.currency)}
+                </p>
+              </div>
+            </div>
+            {!isBrandAccount &&
+              (hasJoined ? (
+                <div className="flex items-center justify-center gap-2 rounded-xl bg-[var(--status-positive-bg)] py-2 text-xs font-semibold text-[var(--status-positive)]">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Joined — Submit clip below
+                </div>
+              ) : (
+                <Button size="md" className="w-full" onClick={handleJoin} disabled={joining}>
+                  {joining ? "Joining…" : isLoggedIn ? "Join Campaign" : "Sign in to Join"}
+                </Button>
+              ))}
+          </Card>
+
           {/* Segmented Tabs with ViewTransition sliding indicator */}
           <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
             {(["overview", "rules", "leaderboard"] as const).map((t) => (
@@ -329,9 +370,9 @@ export function CampaignDetailClient({
                 </div>
               </Card>
 
-              {/* Post-Join Submission Form */}
-              {hasJoined && (
-                <Card className="p-6">
+              {/* Post-Join Submission Form (Creators & Admins only) */}
+              {hasJoined && !isBrandAccount && (
+                <Card className="p-5 sm:p-6">
                   <h2 className="text-base font-semibold">Submit Content</h2>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
                     Paste your published post link. Duplicate URLs across the campaign are blocked automatically.
@@ -340,67 +381,97 @@ export function CampaignDetailClient({
                   {matchingAccounts.length === 0 ? (
                     <div className="mt-4 rounded-xl bg-[var(--status-warning-bg)] p-3 text-xs text-[var(--status-warning)]">
                       Connect a verified {campaign.platforms.join(" or ")} account in{" "}
-                      <Link href="/settings" className="underline font-semibold">Settings</Link> before submitting.
+                      <Link href="/settings" className="font-semibold underline">Settings</Link> before submitting.
                     </div>
                   ) : (
                     <form onSubmit={handleSubmitClip} className="mt-4 space-y-4">
                       <div>
-                        <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                          Connected Social Page
-                        </label>
-                        <select
+                        <FieldLabel htmlFor="sub-account">Connected Social Page</FieldLabel>
+                        <Select
+                          id="sub-account"
                           value={selectedAccountId}
                           onChange={(e) => setSelectedAccountId(e.target.value)}
-                          className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
                         >
                           {matchingAccounts.map((acc) => (
                             <option key={acc.id} value={acc.id}>
                               {acc.platform.toUpperCase()} — {acc.handle} ({formatCompactNumber(acc.followers_count)} followers)
                             </option>
                           ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                          Published Post / Video URL
-                        </label>
-                        <input
-                          type="url"
-                          required
-                          value={postUrl}
-                          onChange={(e) => setPostUrl(e.target.value)}
-                          placeholder="https://www.youtube.com/shorts/..."
-                          className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                          Clip Title (optional)
-                        </label>
-                        <input
-                          value={title}
-                          onChange={(e) => setTitle(e.target.value)}
-                          placeholder="Hook #1 — 30s explainer"
-                          className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
-                        />
+                        </Select>
                       </div>
 
                       {campaign.requireDraftApproval && (
+                        <div className="space-y-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold">Pre-Publish Draft Approval</span>
+                            <div className="inline-flex rounded-lg bg-[var(--bg-subtle)] p-0.5 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => setSubmissionType("draft")}
+                                className={cn(
+                                  "cursor-pointer rounded-md px-2.5 py-1 font-medium",
+                                  submissionType === "draft"
+                                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                                    : "text-[var(--text-secondary)]"
+                                )}
+                              >
+                                Step 1: Submit Draft
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setSubmissionType("live")}
+                                className={cn(
+                                  "cursor-pointer rounded-md px-2.5 py-1 font-medium",
+                                  submissionType === "live"
+                                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                                    : "text-[var(--text-secondary)]"
+                                )}
+                              >
+                                Already Live URL
+                              </button>
+                            </div>
+                          </div>
+                          <div>
+                            <FieldLabel htmlFor="sub-draft-url">
+                              Unlisted Draft / Review Link (Google Drive, Frame.io, or Unlisted YouTube)
+                            </FieldLabel>
+                            <Input
+                              id="sub-draft-url"
+                              type="url"
+                              spellCheck={false}
+                              required={submissionType === "draft"}
+                              value={draftVideoUrl}
+                              onChange={(e) => setDraftVideoUrl(e.target.value)}
+                              placeholder="https://drive.google.com/file/d/..."
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {(!campaign.requireDraftApproval || submissionType === "live") && (
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                            Pre-Publish Draft / Review Link (Google Drive, Frame.io, or Unlisted URL)
-                          </label>
-                          <input
+                          <FieldLabel htmlFor="sub-post-url">Published Post / Video URL</FieldLabel>
+                          <Input
+                            id="sub-post-url"
                             type="url"
-                            value={draftVideoUrl}
-                            onChange={(e) => setDraftVideoUrl(e.target.value)}
-                            placeholder="https://drive.google.com/file/d/..."
-                            className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none focus:border-[var(--accent)]"
+                            spellCheck={false}
+                            required
+                            value={postUrl}
+                            onChange={(e) => setPostUrl(e.target.value)}
+                            placeholder="https://www.youtube.com/shorts/..."
                           />
                         </div>
                       )}
+
+                      <div>
+                        <FieldLabel htmlFor="sub-title">Clip Title (optional)</FieldLabel>
+                        <Input
+                          id="sub-title"
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder="Hook #1 — 30s explainer"
+                        />
+                      </div>
 
                       {selectedAccount?.platform === "youtube" ? (
                         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-secondary)]">
@@ -515,12 +586,12 @@ export function CampaignDetailClient({
                     {mySubmissions.map((s) => (
                       <div key={s.id} className="space-y-2 py-3 text-sm">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
+                          <div className="min-w-0 flex-1">
                             <a
                               href={s.post_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="font-medium text-[var(--accent)] hover:underline"
+                              className="block break-all font-medium text-[var(--accent)] hover:underline"
                             >
                               {s.post_url}
                             </a>
@@ -550,6 +621,12 @@ export function CampaignDetailClient({
                             </Badge>
                           </div>
                         </div>
+
+                        <PublishDraftInline
+                          submissionId={s.id}
+                          platform={s.platform}
+                          draftStatus={s.draft_status}
+                        />
 
                         <SubmissionProofUpdater
                           submissionId={s.id}
@@ -756,19 +833,23 @@ export function CampaignDetailClient({
               </div>
             </div>
 
-              {hasJoined ? (
+            {isBrandAccount ? (
+              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-center text-xs text-[var(--text-secondary)]">
+                Brand accounts browse campaigns in read-only mode.
+              </div>
+            ) : hasJoined ? (
               <div className="flex items-center justify-center gap-2 rounded-xl bg-[var(--status-positive-bg)] py-2.5 text-xs font-semibold text-[var(--status-positive)]">
-                <CheckCircle2 className="h-4 w-4" />
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Joined — Submit clip on Overview
               </div>
             ) : (
               <Button size="lg" className="w-full" onClick={handleJoin} disabled={joining}>
-                {joining ? "Joining..." : isLoggedIn ? "Join Campaign" : "Sign in to Join"}
+                {joining ? "Joining…" : isLoggedIn ? "Join Campaign" : "Sign in to Join"}
               </Button>
             )}
 
             {/* Live Pre-Join Eligibility Check */}
-            {isLoggedIn && (
+            {isLoggedIn && !isBrandAccount && (
               <div className="space-y-1.5 border-t border-[var(--border-hairline)] pt-4 text-xs">
                 <span className="font-semibold text-[var(--text-primary)]">Eligibility Check</span>
                 <div className="flex items-center justify-between text-[var(--text-secondary)]">

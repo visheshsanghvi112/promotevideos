@@ -157,7 +157,7 @@ export function HeroPayoutSimulator() {
           </span>
           <span className="inline-flex items-center gap-1 font-medium text-[var(--status-positive)]">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            UPI · IMPS · USDC
+            Direct via Razorpay
           </span>
         </div>
       </div>

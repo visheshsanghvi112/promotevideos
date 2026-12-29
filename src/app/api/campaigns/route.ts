@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
 import { listPublicCampaigns } from "@/lib/data-service";
+import { requireRole } from "@/lib/rbac";
 
 const CreateCampaignSchema = z.object({
   title: z.string().min(4).max(120),
@@ -32,18 +32,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const supabase = await createServerSupabase();
-  const admin = createAdminSupabase();
-  if (!supabase || !admin) {
-    return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  }
+  const auth = await requireRole(["brand", "admin"], "Only Brand accounts can launch campaigns.");
+  if (!auth.ok) return auth.response;
+  const { user, admin } = auth;
 
   const body = await req.json().catch(() => null);
   const parsed = CreateCampaignSchema.safeParse(body);

@@ -83,6 +83,7 @@ async function run() {
   let adminId = null;
   let orgId = null;
   let campaignId = null;
+  let fixedCampId = null;
   let campaignSlug = null;
   let uploadedProofPath = null;
 
@@ -132,13 +133,39 @@ async function run() {
       signInAndGetCookieHeader(adminEmail, password),
     ]);
 
-    // Production RBAC checks: unprivileged user CANNOT self-promote to admin or read admin ledger
+    // Production RBAC checks: strict isolation across Creator, Brand, and Admin
     const selfPromoteRes = await apiJson("/api/auth/role", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: creatorCookie },
       body: JSON.stringify({ role: "admin" }),
     });
     assert.equal(selfPromoteRes.status, 403, "Expected 403 blocking self-promotion to admin");
+
+    const creatorToBrandRes = await apiJson("/api/auth/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ role: "brand" }),
+    });
+    assert.equal(creatorToBrandRes.status, 403, "Expected 403 blocking creator switching to brand");
+
+    const creatorCreateCampRes = await apiJson("/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ title: "Unauthorized", description: "Creator cannot create" }),
+    });
+    assert.equal(creatorCreateCampRes.status, 403, "Expected 403 blocking creator from POST /api/campaigns");
+
+    const brandSocialRes = await apiJson("/api/social-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        platform: "instagram",
+        handle: `@e2ebrand${suffix}`,
+        profileUrl: `https://www.instagram.com/e2ebrand${suffix}/`,
+        followersCount: 999,
+      }),
+    });
+    assert.equal(brandSocialRes.status, 403, "Expected 403 blocking brand from linking creator social accounts");
 
     const unprivLedgerRes = await apiJson("/api/admin/ledger", { headers: { Cookie: creatorCookie } });
     assert.equal(unprivLedgerRes.status, 403, "Expected 403 blocking non-admin ledger GET");
@@ -157,6 +184,39 @@ async function run() {
       }),
     });
     assert.equal(profRes.status, 200, `Profile update failed: ${profRes.text}`);
+
+    const badSocial = await apiJson("/api/social-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        platform: "youtube",
+        handle: "@evil",
+        profileUrl: "https://evil.com/@evil",
+      }),
+    });
+    assert.equal(badSocial.status, 400, "Expected 400 rejecting mismatched platform domain URL");
+
+    // Live YouTube Data API channel verification lookup (real channel, returns pending bio check)
+    const realYtChallenge = await apiJson("/api/social-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        platform: "youtube",
+        handle: "@GoogleDevelopers",
+        profileUrl: "https://www.youtube.com/@GoogleDevelopers",
+        requireChannelMatch: true,
+        requireBioVerification: true,
+      }),
+    });
+    assert.equal(realYtChallenge.status, 200, `Live YouTube channel lookup failed: ${realYtChallenge.text}`);
+    assert.equal(realYtChallenge.json.requiresBioCheck, true, "Expected pending bio verification challenge");
+    assert(realYtChallenge.json.account.followers_count > 100000, "Expected real YouTube subscriber count");
+    assert(realYtChallenge.json.account.platform_account_id.startsWith("yt:UC"), "Expected immutable yt:UC... channel ID");
+    const delChallRes = await apiJson(`/api/social-accounts?id=${realYtChallenge.json.account.id}`, {
+      method: "DELETE",
+      headers: { Cookie: creatorCookie },
+    });
+    assert.equal(delChallRes.status, 200, "Failed deleting pending bio challenge social account");
 
     const ytSoc = await apiJson("/api/social-accounts", {
       method: "POST",
@@ -182,20 +242,20 @@ async function run() {
     });
     assert.equal(igSoc.status, 200, `Instagram link failed: ${igSoc.text}`);
 
-    // Duplicate handle hijack must return 409
-    const hijackRes = await apiJson("/api/social-accounts", {
+    // Brand cannot join or withdraw from creator flows (strict RBAC isolation)
+    const brandWithdrawRes = await apiJson("/api/wallet/withdraw", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: brandCookie },
       body: JSON.stringify({
-        platform: "instagram",
-        handle: `@e2eig${suffix}`,
-        profileUrl: `https://www.instagram.com/e2eig${suffix}/`,
-        followersCount: 999,
+        amountInr: 500,
+        rail: "razorpay_upi",
+        destination: "brand@okaxis",
+        idempotencyKey: `wd_block_${suffix}`,
       }),
     });
-    assert.equal(hijackRes.status, 409, "Expected 409 conflict when another user claims same handle");
+    assert.equal(brandWithdrawRes.status, 403, "Expected 403 blocking brand from creator withdrawal API");
 
-    // 4. Brand switches to brand role, launches campaign, creates Razorpay Test order, verifies signature & funds escrow
+    // 4. Brand launches campaign, creates Razorpay Test order, verifies signature & funds escrow
     const roleBrandRes = await apiJson("/api/auth/role", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: brandCookie },
@@ -212,7 +272,7 @@ async function run() {
         rewardModel: "cpm",
         cpmInr: 100, // ₹100 per 1,000 views
         fixedRewardInr: 0,
-        poolInr: 2000,
+        poolInr: 2500,
         minViews: 1000,
         maxPerSubmissionInr: 1500,
         maxPerCreatorInr: 2000,
@@ -234,10 +294,10 @@ async function run() {
     const orderRes = await apiJson("/api/payments/razorpay/order", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: brandCookie },
-      body: JSON.stringify({ campaignId, poolInr: 2000 }),
+      body: JSON.stringify({ campaignId, poolInr: 2500 }),
     });
     assert.equal(orderRes.status, 200, `Razorpay order creation failed: ${orderRes.text}`);
-    assert.equal(orderRes.json.breakdown.totalMinor, 223600, "Expected ₹2,000 + 10% fee + 18% GST = 223600 paise");
+    assert.equal(orderRes.json.breakdown.totalMinor, 279500, "Expected ₹2,500 + 10% fee + 18% GST = 279500 paise");
 
     const fakePaymentId = `pay_e2e_${suffix}`;
     const validSig = crypto
@@ -432,12 +492,13 @@ async function run() {
       headers: { "Content-Type": "application/json", Cookie: creatorCookie },
       body: JSON.stringify({
         amountInr: 500,
-        rail: "upi",
+        rail: "razorpay_upi",
         destination: "e2ecreator@okaxis",
         idempotencyKey: `wd_e2e_${suffix}`,
       }),
     });
     assert.equal(wdRes.status, 200, `Creator withdrawal lock failed: ${wdRes.text}`);
+    assert(wdRes.json?.payout?.providerRef, "Expected Razorpay payout reference ID");
 
     const settleRes = await apiJson("/api/admin/ledger", {
       method: "POST",
@@ -460,6 +521,92 @@ async function run() {
       body: JSON.stringify({ action: "refund_and_end" }),
     });
     assert.equal(refundRes.status, 200, `Brand refund_and_end failed: ${refundRes.text}`);
+    const refundedMinor = refundRes.json?.result?.refunded_minor ?? 0;
+    assert(refundedMinor > 0, "Expected positive refunded balance returned to brand org credit");
+
+    // 10. Fixed-Reward + 2-Step Draft Approval Campaign funded by Refunded Brand Org Credit!
+    const fixedCampRes = await apiJson("/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        title: `E2E Fixed Draft ${suffix}`,
+        description: "End-to-end verification of 2-step draft approval and fixed-post payout.",
+        rewardModel: "fixed",
+        cpmInr: 0,
+        fixedRewardInr: 250,
+        poolInr: 500,
+        minViews: 0,
+        maxPerSubmissionInr: 250,
+        maxPerCreatorInr: 500,
+        minFollowers: 1000,
+        platforms: ["instagram"],
+        niches: ["Tech"],
+        rulesMarkdown: "- Submit draft first",
+        requiredTags: ["#ad"],
+        requireDraftApproval: true,
+      }),
+    });
+    assert.equal(fixedCampRes.status, 200, `Fixed campaign create failed: ${fixedCampRes.text}`);
+    fixedCampId = fixedCampRes.json.campaign.id;
+
+    const orgCreditFundRes = await apiJson("/api/payments/org-credit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ campaignId: fixedCampId, amountInr: 300 }),
+    });
+    assert.equal(orgCreditFundRes.status, 200, `Brand org credit funding failed: ${orgCreditFundRes.text}`);
+
+    const joinFixedRes = await apiJson(`/api/campaigns/${fixedCampId}/join`, {
+      method: "POST",
+      headers: { Cookie: creatorCookie },
+    });
+    assert.equal(joinFixedRes.status, 200, `Creator join fixed campaign failed: ${joinFixedRes.text}`);
+
+    // Step 1: Submit draft only (no live social URL required)
+    const draftSubRes = await apiJson("/api/submissions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        campaignId: fixedCampId,
+        socialAccountId: igSoc.json.account.id,
+        platform: "instagram",
+        submissionType: "draft",
+        draftVideoUrl: `https://drive.google.com/file/d/draft${suffix}`,
+        title: "E2E Pre-Publish Draft",
+        disclosureConfirmed: true,
+      }),
+    });
+    assert.equal(draftSubRes.status, 200, `Draft submission failed: ${draftSubRes.text}`);
+    assert.equal(draftSubRes.json.submission.status, "draft");
+    assert.equal(draftSubRes.json.submission.draft_status, "pending_draft");
+    const draftSubId = draftSubRes.json.submission.id;
+
+    // Step 2: Brand approves draft
+    const approveDraftRes = await apiJson(`/api/submissions/${draftSubId}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({ decision: "approved" }),
+    });
+    assert.equal(approveDraftRes.status, 200, `Approve draft failed: ${approveDraftRes.text}`);
+    assert.equal(approveDraftRes.json.draftStatus, "draft_approved");
+
+    // Step 3: Creator publishes live Reel URL -> Fixed ₹250 reward accrues automatically!
+    const publishDraftRes = await apiJson(`/api/submissions/${draftSubId}/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ postUrl: `https://www.instagram.com/reel/Cfixed${suffix}/` }),
+    });
+    assert.equal(publishDraftRes.status, 200, `Publish draft failed: ${publishDraftRes.text}`);
+
+    const { data: fixedSubRow } = await admin
+      .from("content_submissions")
+      .select("status, accrued_minor")
+      .eq("id", draftSubId)
+      .single();
+    assert.equal(fixedSubRow?.accrued_minor, 25000, `Expected ₹250 fixed accrual (25000 paise), got ${fixedSubRow?.accrued_minor}`);
+
+    const finalLedgerCheck = await apiJson("/api/admin/ledger", { headers: { Cookie: adminCookie } });
+    assert.equal(finalLedgerCheck.json?.reconciliation?.balanced, true, "Final ledger debits != credits!");
 
     const delReqRes = await apiJson("/api/profile/delete-request", {
       method: "POST",
@@ -482,7 +629,7 @@ async function run() {
     if (uploadedProofPath) {
       await admin.storage.from("velo-media").remove([uploadedProofPath]);
     }
-    const ownerIds = [creatorId, brandId, adminId, orgId, campaignId].filter(Boolean);
+    const ownerIds = [creatorId, brandId, adminId, orgId, campaignId, fixedCampId].filter(Boolean);
     if (ownerIds.length > 0) {
       const { data: wallets } = await admin
         .from("wallet_accounts")
@@ -526,6 +673,8 @@ async function run() {
       await admin.from("fraud_flags").delete().in("resolved_by", testUserIds);
       await admin.from("submission_appeals").delete().in("reviewed_by", testUserIds);
     }
+    if (fixedCampId) await admin.from("payment_orders").delete().eq("campaign_id", fixedCampId);
+    if (fixedCampId) await admin.from("campaigns").delete().eq("id", fixedCampId);
     if (campaignId) await admin.from("payment_orders").delete().eq("campaign_id", campaignId);
     if (campaignId) await admin.from("campaigns").delete().eq("id", campaignId);
     if (orgId) await admin.from("organizations").delete().eq("id", orgId);

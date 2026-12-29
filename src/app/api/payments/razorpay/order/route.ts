@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
 import { getRazorpayClient } from "@/lib/razorpay";
 import { isRazorpayConfigured } from "@/lib/env";
+import { requireRole } from "@/lib/rbac";
 
 const CreateOrderSchema = z.object({
   campaignId: z.string().uuid(),
@@ -10,11 +10,6 @@ const CreateOrderSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const supabase = await createServerSupabase();
-  const admin = createAdminSupabase();
-  if (!supabase || !admin) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
-  }
   if (!isRazorpayConfigured()) {
     return NextResponse.json(
       { error: "Add NEXT_PUBLIC_RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET (Test Mode) in .env.local." },
@@ -22,12 +17,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireRole(["brand", "admin"], "Only Brand accounts can fund campaign escrow.");
+  if (!auth.ok) return auth.response;
+  const { user, admin } = auth;
 
   const body = await req.json().catch(() => null);
   const parsed = CreateOrderSchema.safeParse(body);

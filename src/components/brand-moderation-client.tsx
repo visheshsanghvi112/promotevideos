@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Download, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, TrendingUp, UserPlus, X } from "lucide-react";
+import { Check, CreditCard, Download, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, TrendingUp, UserPlus, X } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { PerformanceChart } from "./performance-chart";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+import { FieldLabel, Input, Select } from "./ui/form";
+import { PageHeader } from "./ui/page-header";
 
 export function BrandModerationClient({
   campaign,
   hasPaidInvoice,
+  orgCreditMinor = 0,
   razorpayReady,
   attributionClicks = 0,
   chartSeries = [],
@@ -29,6 +32,7 @@ export function BrandModerationClient({
     accruedMinor: number;
   };
   hasPaidInvoice: boolean;
+  orgCreditMinor?: number;
   razorpayReady: boolean;
   attributionClicks?: number;
   chartSeries?: { day: string; views: number; earningsInr: number }[];
@@ -38,6 +42,7 @@ export function BrandModerationClient({
     postUrl: string;
     title: string;
     status: string;
+    draftStatus?: string;
     currentViews: number;
     reportedViews: number;
     proofScreenshotUrl: string | null;
@@ -62,6 +67,7 @@ export function BrandModerationClient({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [fundingPoolInr, setFundingPoolInr] = useState("5000");
+  const [showTopUp, setShowTopUp] = useState(campaign.status === "pending_funding");
   const [inviteTarget, setInviteTarget] = useState("");
   const [inviteRole, setInviteRole] = useState<"reviewer" | "manager" | "finance">("reviewer");
 
@@ -282,95 +288,171 @@ export function BrandModerationClient({
     });
   }
 
+  async function fundWithOrgCredit() {
+    const requestedMinor = Math.round(Number(fundingPoolInr || 0) * 100);
+    const applyInr =
+      requestedMinor > 0 && requestedMinor <= orgCreditMinor
+        ? requestedMinor / 100
+        : orgCreditMinor / 100;
+    if (applyInr <= 0) return;
+
+    setBusyId("org_credit");
+    try {
+      const res = await fetch("/api/payments/org-credit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campaignId: campaign.id, amountInr: applyInr }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Could not apply brand credit");
+        return;
+      }
+      toast.success(`Applied ${formatMoney(Math.round(applyInr * 100), "INR")} from Brand refund credit!`);
+      router.refresh();
+    } catch {
+      toast.error("Failed to apply brand credit");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <Link
-        href="/brand"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Brand Studio
-      </Link>
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{campaign.title}</h1>
-            <Badge tone={campaign.status === "active" ? "positive" : "warning"}>
-              {campaign.status.replace("_", " ")}
-            </Badge>
-          </div>
-          <p className="mt-1 text-sm text-[var(--text-secondary)] tabular-nums">
-            Remaining Escrow: {formatMoney(campaign.remainingPoolMinor, "INR")} · Accrued:{" "}
-            {formatMoney(campaign.accruedMinor, "INR")} · Funded:{" "}
-            {formatMoney(campaign.fundedPoolMinor, "INR")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {hasPaidInvoice && (
-            <Link href={`/brand/campaigns/${campaign.id}/invoice`}>
-              <Button size="sm" variant="outline">
-                <FileText className="h-3.5 w-3.5" />
-                GST Invoice
+      <PageHeader
+        backHref="/brand"
+        backLabel="Back to Brand Studio"
+        title={campaign.title}
+        badge={
+          <Badge tone={campaign.status === "active" ? "positive" : "warning"}>
+            {campaign.status.replace("_", " ")}
+          </Badge>
+        }
+        subtitle={`Remaining Escrow: ${formatMoney(campaign.remainingPoolMinor, "INR")} · Accrued: ${formatMoney(campaign.accruedMinor, "INR")} · Funded: ${formatMoney(campaign.fundedPoolMinor, "INR")}`}
+        actions={
+          <>
+            <Button size="sm" variant="primary" onClick={() => setShowTopUp((v) => !v)}>
+              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+              {campaign.status === "pending_funding" ? "Fund & Activate (Razorpay)" : "Top Up Escrow"}
+            </Button>
+            {campaign.status === "active" && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busyId === "pause"}
+                onClick={() => runBrandAction({ action: "pause" }, "pause", "Campaign paused")}
+              >
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                Pause
               </Button>
-            </Link>
-          )}
-          <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
+            )}
+            {campaign.status === "paused" && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busyId === "resume"}
+                onClick={() => runBrandAction({ action: "resume" }, "resume", "Campaign resumed")}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                Resume
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {/* Secondary Operational Controls Strip */}
+      <div className="flex flex-wrap items-center gap-2">
+        {hasPaidInvoice && (
+          <Link href={`/brand/campaigns/${campaign.id}/invoice`}>
+            <Button size="sm" variant="outline">
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              GST Invoice
+            </Button>
+          </Link>
+        )}
+        <Button size="sm" variant="outline" onClick={exportCsv}>
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          Export CSV
+        </Button>
+        {["active", "paused"].includes(campaign.status) && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busyId === "refund"}
+            onClick={() =>
+              runBrandAction(
+                { action: "refund_and_end" },
+                "refund",
+                "Campaign completed and unspent pool returned to brand credit."
+              )
+            }
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            End &amp; Refund Unspent
           </Button>
-          {campaign.status === "active" && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busyId === "pause"}
-              onClick={() => runBrandAction({ action: "pause" }, "pause", "Campaign paused")}
-            >
-              <Pause className="h-3.5 w-3.5" />
-              Pause
-            </Button>
-          )}
-          {campaign.status === "paused" && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busyId === "resume"}
-              onClick={() => runBrandAction({ action: "resume" }, "resume", "Campaign resumed")}
-            >
-              <Play className="h-3.5 w-3.5" />
-              Resume
-            </Button>
-          )}
-          {["active", "paused"].includes(campaign.status) && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busyId === "refund"}
-              onClick={() =>
-                runBrandAction(
-                  { action: "refund_and_end" },
-                  "refund",
-                  "Campaign completed and unspent pool returned to brand credit."
-                )
-              }
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              End &amp; Refund Unspent
-            </Button>
-          )}
-          <input
-            type="number"
-            min={500}
-            value={fundingPoolInr}
-            onChange={(e) => setFundingPoolInr(e.target.value)}
-            className="h-8 w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs tabular-nums"
-          />
-          <Button size="sm" onClick={fundWithRazorpay}>
-            {campaign.status === "pending_funding" ? "Fund & Activate" : "Top Up Escrow"}
-          </Button>
-        </div>
+        )}
       </div>
+
+      {/* Inline Direct Razorpay Escrow Top-Up Panel */}
+      {showTopUp && (
+        <Card className="border-[var(--accent)]/30 p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex-1 space-y-2">
+              <FieldLabel htmlFor="topup-amount">
+                Add Escrow Pool via Razorpay Checkout (+10% platform fee + 18% GST on fee)
+              </FieldLabel>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-full sm:w-44">
+                  <Input
+                    id="topup-amount"
+                    prefixText="₹"
+                    type="number"
+                    inputMode="numeric"
+                    min={500}
+                    value={fundingPoolInr}
+                    onChange={(e) => setFundingPoolInr(e.target.value)}
+                    className="tabular-nums"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {["5000", "10000", "25000"].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setFundingPoolInr(preset)}
+                      className="cursor-pointer rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      ₹{Number(preset).toLocaleString("en-IN")}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="md" variant="outline" onClick={() => setShowTopUp(false)}>
+                Cancel
+              </Button>
+              {orgCreditMinor > 0 && (
+                <Button
+                  size="md"
+                  variant="outline"
+                  disabled={busyId === "org_credit"}
+                  onClick={fundWithOrgCredit}
+                >
+                  {busyId === "org_credit"
+                    ? "Applying…"
+                    : `Apply Brand Credit (${formatMoney(orgCreditMinor, "INR")})`}
+                </Button>
+              )}
+              <Button size="md" variant="primary" onClick={fundWithRazorpay}>
+                <CreditCard className="h-4 w-4" aria-hidden="true" />
+                Pay with Razorpay
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Brand ROI Analytics Strip */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 tabular-nums">
@@ -520,17 +602,23 @@ export function BrandModerationClient({
                           ? "positive"
                           : s.status === "denied" || s.status === "clawed_back"
                           ? "danger"
+                          : s.draftStatus === "draft_approved"
+                          ? "accent"
                           : "warning"
                       }
                     >
-                      {s.status.replace("_", " ")}
+                      {s.status === "draft"
+                        ? s.draftStatus === "draft_approved"
+                          ? "draft approved · awaiting live post"
+                          : "draft pending review"
+                        : s.status.replace("_", " ")}
                     </Badge>
                   </div>
                   <a
                     href={s.postUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="block text-xs text-[var(--accent)] hover:underline"
+                    className="block break-all text-xs text-[var(--accent)] hover:underline"
                   >
                     {s.postUrl}
                   </a>
@@ -566,48 +654,54 @@ export function BrandModerationClient({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {s.status === "pending_review" && (
+                <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:flex-wrap md:items-center">
+                  {(s.status === "pending_review" ||
+                    (s.status === "draft" && s.draftStatus === "pending_draft")) && (
                     <>
-                      <input
+                      <Input
                         placeholder="Rejection reason (if denying)"
                         value={denyReasons[s.id] ?? ""}
                         onChange={(e) =>
                           setDenyReasons((prev) => ({ ...prev, [s.id]: e.target.value }))
                         }
-                        className="h-8 w-48 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs"
+                        className="h-9 w-full text-xs md:w-48"
                       />
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        disabled={busyId === s.id}
-                        onClick={() => moderate(s.id, "approved")}
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        disabled={busyId === s.id}
-                        onClick={() => moderate(s.id, "denied")}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        Deny
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          className="flex-1 md:flex-initial"
+                          disabled={busyId === s.id}
+                          onClick={() => moderate(s.id, "approved")}
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          {s.status === "draft" ? "Approve Draft" : "Approve"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          className="flex-1 md:flex-initial"
+                          disabled={busyId === s.id}
+                          onClick={() => moderate(s.id, "denied")}
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          {s.status === "draft" ? "Deny Draft" : "Deny"}
+                        </Button>
+                      </div>
                     </>
                   )}
                   {["pending_review", "approved", "tracking"].includes(s.status) && s.platform !== "youtube" && (
-                    <div className="flex items-center gap-1.5">
-                      <input
+                    <div className="flex items-center gap-2">
+                      <Input
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         value={verifiedViewInputs[s.id] ?? String(s.reportedViews || s.currentViews)}
                         onChange={(e) =>
                           setVerifiedViewInputs((prev) => ({ ...prev, [s.id]: e.target.value }))
                         }
                         aria-label="Verified views count"
-                        className="h-8 w-28 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs tabular-nums"
+                        className="h-9 w-28 text-xs tabular-nums"
                       />
                       <Button
                         size="sm"
@@ -615,7 +709,7 @@ export function BrandModerationClient({
                         disabled={busyId === `verify_${s.id}`}
                         onClick={() => verifyViews(s.id, s.reportedViews || s.currentViews)}
                       >
-                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                         {s.status === "pending_review" ? "Approve & Verify Views" : "Verify Views"}
                       </Button>
                     </div>
@@ -644,24 +738,28 @@ export function BrandModerationClient({
         <p className="mb-4 text-xs text-[var(--text-secondary)]">
           Invite another registered Velo user by username or email to review clips or manage billing.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <input
-            value={inviteTarget}
-            onChange={(e) => setInviteTarget(e.target.value)}
-            placeholder="teammate@company.com or username"
-            className="h-9 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
-          />
-          <select
-            value={inviteRole}
-            onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
-            className="h-9 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
-          >
-            <option value="reviewer">Reviewer</option>
-            <option value="manager">Manager</option>
-            <option value="finance">Finance</option>
-          </select>
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <div className="min-w-0 flex-1">
+            <Input
+              aria-label="Teammate email or username"
+              value={inviteTarget}
+              onChange={(e) => setInviteTarget(e.target.value)}
+              placeholder="teammate@company.com or username"
+            />
+          </div>
+          <div className="w-full sm:w-36">
+            <Select
+              aria-label="Team member role"
+              value={inviteRole}
+              onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
+            >
+              <option value="reviewer">Reviewer</option>
+              <option value="manager">Manager</option>
+              <option value="finance">Finance</option>
+            </Select>
+          </div>
           <Button
-            size="sm"
+            size="md"
             disabled={!inviteTarget.trim() || busyId === "invite"}
             onClick={() =>
               runBrandAction(
@@ -670,8 +768,9 @@ export function BrandModerationClient({
                 "Team member added to brand workspace."
               )
             }
+            className="w-full sm:w-auto"
           >
-            <UserPlus className="h-3.5 w-3.5" />
+            <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
             Invite member
           </Button>
         </div>

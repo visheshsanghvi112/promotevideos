@@ -11,6 +11,7 @@ export interface ViewerSession {
     username: string;
     displayName: string;
     role: "creator" | "brand" | "admin";
+    onboardingCompleted: boolean;
     canAccessAdmin: boolean;
     avatarUrl: string | null;
     bio: string;
@@ -102,6 +103,7 @@ export async function getViewerSession(): Promise<ViewerSession> {
       username: profile?.username ?? user.email?.split("@")[0] ?? "creator",
       displayName: profile?.display_name ?? profile?.username ?? "Creator",
       role: (profile?.role as "creator" | "brand" | "admin") ?? "creator",
+      onboardingCompleted: Boolean(profile?.onboarding_completed ?? true),
       canAccessAdmin: profile?.role === "admin" || isAdminEmail(user.email),
       avatarUrl: profile?.avatar_url ?? null,
       bio: profile?.bio ?? "",

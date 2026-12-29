@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Badge, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { RoleRestrictedCard } from "@/components/ui/role-restricted-card";
 import { getViewerSession } from "@/lib/data-service";
 import { formatMoney } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
@@ -11,6 +14,18 @@ export const dynamic = "force-dynamic";
 
 export default async function BrandDashboardPage() {
   const session = await getViewerSession();
+
+  if (session.user && !session.user.onboardingCompleted) {
+    redirect("/onboarding");
+  }
+
+  if (session.user && session.user.role === "creator") {
+    return (
+      <AppShell session={session}>
+        <RoleRestrictedCard requiredRole="brand" currentRole="creator" />
+      </AppShell>
+    );
+  }
 
   let campaigns: {
     id: string;
@@ -23,6 +38,7 @@ export default async function BrandDashboardPage() {
     remaining_pool_minor: number;
     pending_reviews: number;
   }[] = [];
+  let orgCreditMinor = 0;
 
   if (session.user && session.mode === "live") {
     const admin = createAdminSupabase();
@@ -34,11 +50,25 @@ export default async function BrandDashboardPage() {
 
       const orgIds = (memberships ?? []).map((m) => m.org_id);
       if (orgIds.length > 0) {
-        const { data: rows } = await admin
-          .from("campaigns")
-          .select("id, slug, title, status, cpm_minor, currency, campaign_budgets(funded_pool_minor, remaining_pool_minor)")
-          .in("org_id", orgIds)
-          .order("created_at", { ascending: false });
+        const [{ data: rows }, { data: orgWallets }] = await Promise.all([
+          admin
+            .from("campaigns")
+            .select("id, slug, title, status, cpm_minor, currency, campaign_budgets(funded_pool_minor, remaining_pool_minor)")
+            .in("org_id", orgIds)
+            .order("created_at", { ascending: false }),
+          admin
+            .from("wallet_accounts")
+            .select("balance_minor")
+            .eq("owner_type", "organization")
+            .eq("bucket", "available")
+            .eq("currency", "INR")
+            .in("owner_id", orgIds),
+        ]);
+
+        orgCreditMinor = (orgWallets ?? []).reduce(
+          (sum, w) => sum + Number(w.balance_minor ?? 0),
+          0
+        );
 
         const campIds = (rows ?? []).map((r) => r.id);
         const { data: pendingSubs } = campIds.length
@@ -75,20 +105,36 @@ export default async function BrandDashboardPage() {
   return (
     <AppShell session={session}>
       <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Brand Studio</h1>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              Self-serve campaign creation, Razorpay Test escrow funding, and clip moderation.
-            </p>
-          </div>
-          <Link href="/brand/new">
-            <Button variant="primary">
-              <Plus className="h-4 w-4" />
-              New Campaign
-            </Button>
-          </Link>
-        </div>
+        <PageHeader
+          title="Brand Studio"
+          subtitle="Self-serve campaign creation, Razorpay Checkout escrow funding, and clip moderation."
+          actions={
+            <Link href="/brand/new">
+              <Button variant="primary">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                New Campaign
+              </Button>
+            </Link>
+          }
+        />
+
+        {session.user && orgCreditMinor > 0 && (
+          <Card className="flex flex-col gap-3 border-[var(--status-positive)]/30 bg-[var(--status-positive-bg)]/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-[var(--status-positive)]">
+                Refunded Brand Credit Available: {formatMoney(orgCreditMinor, "INR")}
+              </p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Apply this refunded escrow balance directly to any active or pending campaign inside its Moderate &amp; Fund page (₹0 extra platform fee).
+              </p>
+            </div>
+            <Link href="/brand/new" className="shrink-0">
+              <Button size="sm" variant="outline">
+                Launch Campaign
+              </Button>
+            </Link>
+          </Card>
+        )}
 
         {!session.user ? (
           <Card className="p-8 text-center">

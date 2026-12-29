@@ -15,7 +15,7 @@ const FAQS = [
   },
   {
     q: "Why are earnings in Pending Hold (T+7) before Available?",
-    a: "To protect brands and creators against bot view corrections or platform takedowns, newly accrued earnings wait in a Pending bucket for verification hold release before moving to Available for UPI, IMPS, or Test USDC withdrawal (min ₹500).",
+    a: "To protect brands and creators against bot view corrections or platform takedowns, newly accrued earnings wait in a Pending bucket for verification hold release before moving to Available for direct Razorpay payout (min ₹500).",
   },
   {
     q: "How does brand funding & GST invoicing work?",

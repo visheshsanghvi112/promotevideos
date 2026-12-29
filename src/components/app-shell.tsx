@@ -15,6 +15,7 @@ import {
   Menu,
   Moon,
   Plus,
+  PlusCircle,
   Search,
   Settings,
   ShieldCheck,
@@ -30,7 +31,7 @@ import { formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { useTheme } from "./theme-provider";
 import { Button, cn } from "./ui/button";
-import { Card } from "./ui/card";
+import { Badge, Card } from "./ui/card";
 import { VeloLogo } from "./velo-logo";
 
 interface NotificationRow {
@@ -53,9 +54,13 @@ export function AppShell({
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [switchingRole, setSwitchingRole] = useState(false);
+  const [switchingAdmin, setSwitchingAdmin] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQuery, setCmdQuery] = useState("");
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifs, setNotifs] = useState<NotificationRow[]>([]);
+  const [unreadCount, setUnreadCount] = useState(session.unreadNotifications);
+  const [loadingNotifs, setLoadingNotifs] = useState(false);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -64,19 +69,18 @@ export function AppShell({
         setCmdOpen((v) => !v);
       } else if (e.key === "Escape") {
         setCmdOpen(false);
+        setNotifOpen(false);
+        setMobileOpen(false);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Notifications drawer state
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [notifs, setNotifs] = useState<NotificationRow[]>([]);
-  const [unreadCount, setUnreadCount] = useState(session.unreadNotifications);
-  const [loadingNotifs, setLoadingNotifs] = useState(false);
-
   const activeRole = session.user?.role ?? "creator";
+  const isCreator = !session.user || activeRole === "creator";
+  const isBrand = activeRole === "brand";
+  const isAdmin = activeRole === "admin";
   const showSidebar = Boolean(session.user) || pathname !== "/";
 
   const publicTopLinks = [
@@ -86,16 +90,48 @@ export function AppShell({
     { href: "/faq", label: "FAQ" },
   ];
 
+  // Strictly role-scoped navigation (zero cross-role leakage)
   const navItems = [
     { href: "/", label: "Home", icon: Home, show: true },
     { href: "/campaigns", label: "Marketplace", icon: Compass, show: true },
     { href: "/users", label: "Creators", icon: Users, show: true },
-    { href: "/my-campaigns", label: "My Campaigns", icon: FolderKanban, show: activeRole === "creator" || !session.user },
-    { href: "/wallet", label: "Wallet", icon: Wallet, show: activeRole === "creator" || !session.user },
+    {
+      href: "/my-campaigns",
+      label: "My Campaigns",
+      icon: FolderKanban,
+      show: Boolean(session.user) && (isCreator || isAdmin),
+    },
+    {
+      href: "/wallet",
+      label: "Wallet & Payouts",
+      icon: Wallet,
+      show: Boolean(session.user) && (isCreator || isAdmin),
+    },
+    {
+      href: "/brand",
+      label: "Brand Studio",
+      icon: Briefcase,
+      show: Boolean(session.user) && (isBrand || isAdmin),
+    },
+    {
+      href: "/brand/new",
+      label: "Launch Campaign",
+      icon: PlusCircle,
+      show: Boolean(session.user) && (isBrand || isAdmin),
+    },
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy, show: true },
-    { href: "/brand", label: "Brand Studio", icon: Briefcase, show: activeRole === "brand" || Boolean(session.user) },
-    { href: "/admin", label: "Admin Ops", icon: ShieldCheck, show: Boolean(session.user?.canAccessAdmin) },
-    { href: "/settings", label: "Settings", icon: Settings, show: Boolean(session.user) },
+    {
+      href: "/admin",
+      label: "Admin Ops",
+      icon: ShieldCheck,
+      show: Boolean(session.user?.canAccessAdmin),
+    },
+    {
+      href: "/settings",
+      label: "Settings",
+      icon: Settings,
+      show: Boolean(session.user),
+    },
     { href: "/faq", label: "Help & FAQ", icon: HelpCircle, show: true },
   ].filter((item) => item.show);
 
@@ -128,28 +164,26 @@ export function AppShell({
     router.refresh();
   }
 
-  async function handleRoleSwitch(role: "creator" | "brand" | "admin") {
-    if (!session.user) {
-      router.push("/auth");
+  async function openAdminOps() {
+    if (!session.user?.canAccessAdmin) return;
+    if (activeRole === "admin") {
+      router.push("/admin");
       return;
     }
-    setSwitchingRole(true);
+    setSwitchingAdmin(true);
     try {
       const res = await fetch("/api/auth/role", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
+        body: JSON.stringify({ role: "admin" }),
       });
-      if (!res.ok) throw new Error("Failed to switch workspace");
-      toast.success(`Switched to ${role} workspace`);
+      if (!res.ok) throw new Error();
+      router.push("/admin");
       router.refresh();
-      if (role === "brand") router.push("/brand");
-      else if (role === "admin") router.push("/admin");
-      else router.push("/");
     } catch {
-      toast.error("Could not switch workspace");
+      toast.error("Admin authentication failed.");
     } finally {
-      setSwitchingRole(false);
+      setSwitchingAdmin(false);
     }
   }
 
@@ -166,34 +200,49 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
       >
         Skip to content
       </a>
+
       {/* Translucent Sticky Header */}
       <header
         style={{ viewTransitionName: "persistent-nav" }}
         className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[var(--bg-translucent)] backdrop-blur-md"
       >
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(!mobileOpen)}
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] lg:hidden"
               aria-label="Toggle navigation"
             >
-              {mobileOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+              {mobileOpen ? (
+                <X className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
-            <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
+            <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
               <VeloLogo size={28} />
-              <span className="font-display text-base tracking-[-0.02em]" translate="no">Velo</span>
+              <span className="font-display text-base tracking-[-0.02em]" translate="no">
+                Velo
+              </span>
             </Link>
+            {session.user && (
+              <Badge
+                tone={isBrand ? "accent" : isAdmin ? "warning" : "neutral"}
+                className="hidden capitalize sm:inline-flex"
+              >
+                {activeRole}
+              </Badge>
+            )}
             {!showSidebar && (
-              <nav aria-label="Primary navigation" className="ml-4 hidden items-center gap-1 md:flex">
+              <nav aria-label="Primary navigation" className="ml-3 hidden items-center gap-1 md:flex">
                 {publicTopLinks.map((link) => (
                   <Link
                     key={link.href}
@@ -207,7 +256,7 @@ export function AppShell({
             )}
           </div>
 
-          <div className="relative flex items-center gap-2">
+          <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
@@ -218,86 +267,93 @@ export function AppShell({
               <span>Jump to…</span>
               <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px]">⌘&nbsp;K</kbd>
             </button>
-            {session.user && (
-              <div className="hidden items-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 md:flex">
-                {(session.user.canAccessAdmin
-                  ? (["creator", "brand", "admin"] as const)
-                  : (["creator", "brand"] as const)
-                ).map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    disabled={switchingRole}
-                    onClick={() => handleRoleSwitch(r)}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition-colors cursor-pointer",
-                      activeRole === r
-                        ? "bg-[var(--accent)] text-white"
-                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    )}
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            )}
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
               aria-label="Toggle color theme"
             >
-              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
 
             {session.user ? (
               <>
-                <Link
-                  href="/wallet"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold tabular-nums hover:bg-[var(--bg-subtle)]"
-                >
-                  <Wallet className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  {formatMoney(session.wallet.availableMinor, "INR")}
-                </Link>
+                {/* Strictly role-scoped top CTA: Wallet for Creators, Launch Campaign for Brands */}
+                {isCreator && (
+                  <Link
+                    href="/wallet"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 text-xs font-semibold tabular-nums hover:bg-[var(--bg-subtle)] sm:px-3"
+                  >
+                    <Wallet className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                    <span>{formatMoney(session.wallet.availableMinor, "INR")}</span>
+                  </Link>
+                )}
+
+                {(isBrand || isAdmin) && (
+                  <Link href="/brand/new" className="hidden sm:inline-flex">
+                    <Button size="sm" variant="primary">
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Launch Campaign
+                    </Button>
+                  </Link>
+                )}
+
+                {session.user.canAccessAdmin && activeRole !== "admin" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={switchingAdmin}
+                    onClick={openAdminOps}
+                    className="hidden md:inline-flex"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                    Admin
+                  </Button>
+                )}
 
                 <button
                   type="button"
                   onClick={toggleNotifications}
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                   aria-label="Notifications"
                 >
-                  <Bell className="h-4 w-4" />
+                  <Bell className="h-4 w-4" aria-hidden="true" />
                   {unreadCount > 0 && (
                     <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--accent)]" />
                   )}
                 </button>
 
                 {notifOpen && (
-                  <Card className="absolute right-0 top-12 z-50 w-80 p-4 shadow-xl">
+                  <Card className="fixed right-3 top-16 z-50 w-[calc(100vw-1.5rem)] max-w-sm p-4 shadow-xl sm:absolute sm:right-0 sm:top-12 sm:w-80">
                     <div className="mb-3 flex items-center justify-between">
                       <span className="text-sm font-semibold">Notifications</span>
                       <button
                         type="button"
                         onClick={markAllRead}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
                       >
-                        <CheckCheck className="h-3.5 w-3.5" />
+                        <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
                         Mark all read
                       </button>
                     </div>
                     {loadingNotifs ? (
-                      <p className="py-4 text-center text-xs text-[var(--text-secondary)]">Loading...</p>
+                      <p className="py-4 text-center text-xs text-[var(--text-secondary)]">Loading…</p>
                     ) : notifs.length === 0 ? (
                       <p className="py-4 text-center text-xs text-[var(--text-secondary)]">
                         You&apos;re all caught up.
                       </p>
                     ) : (
-                      <div className="max-h-72 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+                      <div className="max-h-72 divide-y divide-[var(--border-hairline)] overflow-y-auto overscroll-contain">
                         {notifs.map((n) => (
                           <Link
                             key={n.id}
-                            href={n.href ?? "/my-campaigns"}
+                            href={n.href ?? (isBrand ? "/brand" : "/my-campaigns")}
                             onClick={() => setNotifOpen(false)}
                             className="block py-2.5 text-xs hover:opacity-80"
                           >
@@ -317,18 +373,18 @@ export function AppShell({
                   </Card>
                 )}
 
-                <Link href="/brand/new" className="hidden sm:inline-flex">
-                  <Button size="sm" variant="primary">
-                    <Plus className="h-3.5 w-3.5" />
-                    Launch Campaign
-                  </Button>
-                </Link>
-                <Button size="sm" variant="ghost" onClick={handleSignOut} aria-label="Sign out">
-                  <LogOut className="h-4 w-4" />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleSignOut}
+                  aria-label="Sign out"
+                  className="hidden sm:inline-flex"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link href="/auth">
                   <Button size="sm" variant="outline">
                     Sign in
@@ -350,7 +406,7 @@ export function AppShell({
         <div className="border-b border-[var(--border-hairline)] bg-[var(--status-warning-bg)] px-4 py-2 text-xs text-[var(--status-warning)]">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
             <span>
-              <strong>Preview Mode:</strong> Add your free Supabase URL &amp; anon/service keys in{" "}
+              <strong>Preview Mode:</strong> Add your Supabase URL &amp; keys in{" "}
               <code className="rounded bg-black/5 px-1 py-0.5 dark:bg-white/10">.env.local</code> to persist accounts, campaigns, and Razorpay Test payments.
             </span>
             <Link href="/setup" className="font-semibold underline">
@@ -360,28 +416,35 @@ export function AppShell({
         </div>
       )}
 
-      <div className={cn("mx-auto flex gap-6 px-4 py-6 sm:px-6", showSidebar ? "max-w-7xl" : "max-w-6xl py-8")}>
-        {/* Desktop Sidebar (Authenticated Workspace & Inner Routes) */}
+      <div className={cn("mx-auto flex gap-6 px-3 py-5 sm:px-6 sm:py-6", showSidebar ? "max-w-7xl" : "max-w-6xl py-7")}>
+        {/* Desktop Sidebar (Role-Scoped) */}
         {showSidebar && (
           <aside className="hidden w-56 shrink-0 lg:block">
             <div className="sticky top-20 flex flex-col justify-between gap-6">
-              <nav className="space-y-1">
+              <nav aria-label="Workspace navigation" className="space-y-1">
                 {navItems.map((item) => {
                   const Icon = item.icon;
                   const active =
-                    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                    item.href === "/"
+                      ? pathname === "/"
+                      : item.href === "/brand"
+                      ? pathname === "/brand" || (pathname.startsWith("/brand/campaigns"))
+                      : pathname.startsWith(item.href);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all",
+                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
                         active
                           ? "border border-[var(--accent)]/20 bg-[var(--accent-soft)] text-[var(--accent)]"
                           : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
                       )}
                     >
-                      <Icon className={cn("h-4 w-4", active ? "text-[var(--accent)]" : "text-[var(--text-secondary)]")} />
+                      <Icon
+                        aria-hidden="true"
+                        className={cn("h-4 w-4", active ? "text-[var(--accent)]" : "text-[var(--text-secondary)]")}
+                      />
                       {item.label}
                     </Link>
                   );
@@ -391,7 +454,10 @@ export function AppShell({
               {session.user && (
                 <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-card)]">
                   <div className="flex items-center justify-between gap-2">
-                    <Link href={`/u/${session.user.username}`} className="flex min-w-0 items-center gap-2.5 hover:opacity-85">
+                    <Link
+                      href={isBrand ? "/brand" : `/u/${session.user.username}`}
+                      className="flex min-w-0 items-center gap-2.5 hover:opacity-85"
+                    >
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-xs font-semibold uppercase text-[var(--accent)]">
                         {session.user.displayName.slice(0, 2)}
                       </span>
@@ -407,9 +473,9 @@ export function AppShell({
                     <Link
                       href="/settings"
                       aria-label="Account Settings"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                     >
-                      <Settings className="h-3.5 w-3.5" />
+                      <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -418,41 +484,134 @@ export function AppShell({
           </aside>
         )}
 
-        {/* Mobile Drawer */}
+        {/* Mobile Slide-Over Drawer */}
         {mobileOpen && (
-          <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={() => setMobileOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation"
+            className="fixed inset-0 z-50 flex overscroll-contain bg-black/50 backdrop-blur-xs lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          >
             <div
-              className="h-full w-64 bg-[var(--bg-surface)] p-4 shadow-xl"
+              className="flex h-full w-72 max-w-[85vw] flex-col justify-between bg-[var(--bg-surface)] p-4 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mb-4 flex items-center justify-between">
-                <span className="font-semibold">Navigation</span>
-                <button type="button" onClick={() => setMobileOpen(false)}>
-                  <X className="h-4 w-4" />
-                </button>
+              <div className="space-y-4 overflow-y-auto">
+                <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
+                  <Link
+                    href="/"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-2 font-semibold"
+                  >
+                    <VeloLogo size={26} />
+                    <span className="font-display text-base">Velo</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setMobileOpen(false)}
+                    aria-label="Close navigation"
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg hover:bg-[var(--bg-subtle)]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <nav className="space-y-1">
+                  {navItems.map((item) => {
+                    const Icon = item.icon;
+                    const active =
+                      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                          active
+                            ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                            : "text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        )}
+                      >
+                        <Icon className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </nav>
               </div>
-              <nav className="space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+
+              {session.user ? (
+                <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold">{session.user.displayName}</p>
+                      <p className="truncate text-[11px] capitalize text-[var(--text-secondary)]">
+                        @{session.user.username} · {activeRole}
+                      </p>
+                    </div>
+                    <Badge tone={isBrand ? "accent" : "neutral"} className="capitalize">
+                      {activeRole}
+                    </Badge>
+                  </div>
+                  <div className="flex gap-2">
+                    {(isBrand || isAdmin) ? (
+                      <Link
+                        href="/brand/new"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex-1"
+                      >
+                        <Button size="sm" variant="primary" className="w-full">
+                          Launch Campaign
+                        </Button>
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/wallet"
+                        onClick={() => setMobileOpen(false)}
+                        className="flex-1"
+                      >
+                        <Button size="sm" variant="outline" className="w-full">
+                          Wallet ({formatMoney(session.wallet.availableMinor, "INR")})
+                        </Button>
+                      </Link>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        handleSignOut();
+                      }}
+                      aria-label="Sign out"
                     >
-                      <Icon className="h-4 w-4 text-[var(--accent)]" />
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </nav>
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-3">
+                  <Link href="/auth" onClick={() => setMobileOpen(false)}>
+                    <Button size="sm" variant="outline" className="w-full">
+                      Sign in
+                    </Button>
+                  </Link>
+                  <Link href="/auth?tab=register" onClick={() => setMobileOpen(false)}>
+                    <Button size="sm" variant="primary" className="w-full">
+                      Get started
+                    </Button>
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         )}
 
         {/* Main Content */}
-        <main id="main-content" className="min-w-0 flex-1">{children}</main>
+        <main id="main-content" className="min-w-0 flex-1">
+          {children}
+        </main>
       </div>
 
       {/* Footer */}
@@ -460,15 +619,23 @@ export function AppShell({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-[var(--text-secondary)] sm:px-6">
           <span>Velo — Creator &amp; Brand Distribution Marketplace</span>
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/faq" className="hover:text-[var(--text-primary)]">FAQ</Link>
-            <Link href="/setup" className="hover:text-[var(--text-primary)]">System Health</Link>
-            <Link href="/terms" className="hover:text-[var(--text-primary)]">Terms</Link>
-            <Link href="/privacy" className="hover:text-[var(--text-primary)]">Privacy</Link>
+            <Link href="/faq" className="hover:text-[var(--text-primary)]">
+              FAQ
+            </Link>
+            <Link href="/setup" className="hover:text-[var(--text-primary)]">
+              System Health
+            </Link>
+            <Link href="/terms" className="hover:text-[var(--text-primary)]">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-[var(--text-primary)]">
+              Privacy
+            </Link>
           </div>
         </div>
       </footer>
 
-      {/* Cmd+K Quick Command Palette */}
+      {/* Cmd+K Quick Command Palette (Strictly Role-Filtered) */}
       {cmdOpen && (
         <div
           role="dialog"
@@ -490,12 +657,12 @@ export function AppShell({
                 autoFocus
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
-                placeholder="Navigate to Marketplace, Wallet, Brand Studio, Admin…"
+                placeholder="Jump to a workspace page…"
                 className="w-full bg-transparent text-sm outline-none"
               />
             </div>
             <div className="mt-2 max-h-64 space-y-0.5 overflow-y-auto">
-              {[...navItems, { href: "/brand/new", label: "Launch Campaign Wizard", icon: Plus, show: true }, { href: "/setup", label: "Environment & Health Setup", icon: ShieldCheck, show: true }]
+              {[...navItems, { href: "/setup", label: "System Health & Setup", icon: ShieldCheck, show: true }]
                 .filter((item) => item.label.toLowerCase().includes(cmdQuery.trim().toLowerCase()))
                 .map((item) => {
                   const Icon = item.icon;
@@ -509,7 +676,7 @@ export function AppShell({
                       }}
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]"
                     >
-                      <Icon className="h-4 w-4 text-[var(--accent)]" />
+                      <Icon className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                       <span>{item.label}</span>
                     </Link>
                   );

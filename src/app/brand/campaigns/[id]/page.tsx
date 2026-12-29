@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { BrandModerationClient } from "@/components/brand-moderation-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { RoleRestrictedCard } from "@/components/ui/role-restricted-card";
 import { getViewerSession } from "@/lib/data-service";
 import { buildSevenDaySeries, getDaysAgoIso } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
@@ -17,6 +18,18 @@ export default async function BrandCampaignManagePage({
 }) {
   const { id } = await params;
   const session = await getViewerSession();
+
+  if (session.user && !session.user.onboardingCompleted) {
+    redirect("/onboarding");
+  }
+
+  if (session.user && session.user.role === "creator") {
+    return (
+      <AppShell session={session}>
+        <RoleRestrictedCard requiredRole="brand" currentRole="creator" />
+      </AppShell>
+    );
+  }
 
   if (!session.user || session.mode !== "live") {
     return (
@@ -44,7 +57,7 @@ export default async function BrandCampaignManagePage({
       admin
         .from("content_submissions")
         .select(
-          "id, platform, post_url, title, status, current_views, reported_views, proof_screenshot_url, draft_video_url, verification_method, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
+          "id, platform, post_url, title, status, draft_status, current_views, reported_views, proof_screenshot_url, draft_video_url, verification_method, accrued_minor, rejection_reason, profiles(username), social_accounts(handle)"
         )
         .eq("campaign_id", id)
         .order("created_at", { ascending: false }),
@@ -68,12 +81,22 @@ export default async function BrandCampaignManagePage({
 
   if (!campaign) notFound();
 
-  const { data: membership } = await admin
-    .from("org_members")
-    .select("member_role")
-    .eq("org_id", campaign.org_id)
-    .eq("user_id", session.user.id)
-    .maybeSingle();
+  const [{ data: membership }, { data: orgWallet }] = await Promise.all([
+    admin
+      .from("org_members")
+      .select("member_role")
+      .eq("org_id", campaign.org_id)
+      .eq("user_id", session.user.id)
+      .maybeSingle(),
+    admin
+      .from("wallet_accounts")
+      .select("balance_minor")
+      .eq("owner_type", "organization")
+      .eq("owner_id", campaign.org_id)
+      .eq("bucket", "available")
+      .eq("currency", "INR")
+      .maybeSingle(),
+  ]);
 
   if (!membership && session.user.role !== "admin") {
     return (
@@ -129,6 +152,7 @@ export default async function BrandCampaignManagePage({
           accruedMinor: Number(budget?.accrued_minor ?? 0),
         }}
         hasPaidInvoice={(paidOrders ?? []).length > 0}
+        orgCreditMinor={Number(orgWallet?.balance_minor ?? 0)}
         razorpayReady={session.envStatus.razorpayTest}
         attributionClicks={totalClicks}
         chartSeries={chartSeries}
@@ -141,6 +165,7 @@ export default async function BrandCampaignManagePage({
             postUrl: s.post_url,
             title: s.title ?? "Clip submission",
             status: s.status,
+            draftStatus: s.draft_status ?? "not_required",
             currentViews: Number(s.current_views ?? 0),
             reportedViews: Number(s.reported_views ?? 0),
             proofScreenshotUrl: s.proof_screenshot_url ?? null,

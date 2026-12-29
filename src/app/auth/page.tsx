@@ -157,7 +157,7 @@ function AuthFormInner() {
               Transparent payouts for creators. Live ROI for brands.
             </h2>
             <p className="text-sm leading-relaxed text-slate-300">
-              One workspace to join CPM campaigns, verify views, moderate clips, and withdraw via UPI, Bank IMPS, or USDC.
+              Dedicated Creator and Brand workspaces—join CPM campaigns, verify views, moderate clips, and fund or withdraw directly via Razorpay.
             </p>
 
             {/* Real Platform Verification & Ledger Mechanics Card (Zero Dummy Numbers) */}
@@ -176,7 +176,7 @@ function AuthFormInner() {
                 </div>
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                  <span>Razorpay Checkout funding + UPI, IMPS &amp; USDC withdrawals</span>
+                  <span>Razorpay Checkout funding + direct Razorpay Creator payouts</span>
                 </div>
               </div>
             </div>
@@ -239,8 +239,8 @@ function AuthFormInner() {
             {tab === "login"
               ? "Access your Creator wallet, Brand campaigns, or Admin ledger."
               : tab === "magic"
-                ? "We will email you a one-click sign-in link."
-                : "Choose your starting role—you can switch workspaces anytime."}
+                ? "We will email you a one-click sign-in link. First-time users choose Creator or Brand right after."
+                : "Choose your permanent account role (Creator or Brand Studio)."}
           </p>
 
           {callbackError && (

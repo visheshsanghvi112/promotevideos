@@ -1,23 +1,14 @@
 import { NextResponse } from "next/server";
-import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/rbac";
 
 export async function POST(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id: campaignId } = await context.params;
-  const supabase = await createServerSupabase();
-  const admin = createAdminSupabase();
-  if (!supabase || !admin) {
-    return NextResponse.json({ error: "Supabase is not configured." }, { status: 503 });
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Please sign in to join this campaign." }, { status: 401 });
-  }
+  const auth = await requireRole(["creator", "admin"], "Only Creator accounts can join campaigns.");
+  if (!auth.ok) return auth.response;
+  const { user, admin } = auth;
 
   const [{ data: campaign }, { data: budget }, { data: socials }] = await Promise.all([
     admin.from("campaigns").select("*").eq("id", campaignId).single(),

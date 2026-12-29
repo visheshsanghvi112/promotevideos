@@ -9,6 +9,8 @@ import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+import { FieldLabel, Input, Select, Textarea } from "./ui/form";
+import { PageHeader } from "./ui/page-header";
 import { Switch } from "./ui/switch";
 
 export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean }) {
@@ -135,156 +137,155 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Launch Brand Campaign</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Configure creative rules, caps, and fund escrow directly via Razorpay Test Mode.
-          </p>
-        </div>
-        <Badge tone={razorpayReady ? "positive" : "warning"}>
-          {razorpayReady ? "Razorpay Test API Ready" : "Razorpay Keys Missing (Saves Draft)"}
-        </Badge>
-      </div>
+      <PageHeader
+        backHref="/brand"
+        backLabel="Back to Brand Studio"
+        title="Launch Brand Campaign"
+        subtitle="Configure creative rules, caps, and fund escrow directly via Razorpay Checkout."
+        badge={
+          <Badge tone={razorpayReady ? "positive" : "warning"}>
+            {razorpayReady ? "Razorpay Test API Ready" : "Razorpay Keys Missing (Saves Draft)"}
+          </Badge>
+        }
+      />
 
       <form onSubmit={handleLaunch} className="grid gap-6 lg:grid-cols-3">
-        <Card className="space-y-5 p-6 lg:col-span-2">
+        <Card className="space-y-5 p-5 sm:p-6 lg:col-span-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Campaign Title
-            </label>
-            <input
+            <FieldLabel htmlFor="wiz-title">Campaign Title</FieldLabel>
+            <Input
+              id="wiz-title"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Creator Launch Campaign"
-              className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-              Campaign Brief
-            </label>
-            <textarea
+            <FieldLabel htmlFor="wiz-desc">Campaign Brief</FieldLabel>
+            <Textarea
+              id="wiz-desc"
               required
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Explain your product, target hook, and what creators should showcase."
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm"
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Reward Model
-              </label>
-              <select
+              <FieldLabel htmlFor="wiz-model">Reward Model</FieldLabel>
+              <Select
+                id="wiz-model"
                 value={rewardModel}
                 onChange={(e) => setRewardModel(e.target.value as typeof rewardModel)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
               >
                 <option value="cpm">Pure CPM</option>
                 <option value="fixed">Fixed / Approved Post</option>
                 <option value="hybrid">Hybrid (Fixed + CPM)</option>
-              </select>
+              </Select>
             </div>
 
             {rewardModel !== "fixed" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                  CPM Rate (₹ / 1k views)
-                </label>
-                <input
+                <FieldLabel htmlFor="wiz-cpm">CPM Rate (₹ / 1k views)</FieldLabel>
+                <Input
+                  id="wiz-cpm"
+                  prefixText="₹"
                   type="number"
+                  inputMode="numeric"
                   min={10}
                   required
                   value={cpmInr}
                   onChange={(e) => setCpmInr(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                  className="tabular-nums"
                 />
               </div>
             )}
 
             {rewardModel !== "cpm" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                  Fixed Fee (₹ / post)
-                </label>
-                <input
+                <FieldLabel htmlFor="wiz-fixed">Fixed Fee (₹ / post)</FieldLabel>
+                <Input
+                  id="wiz-fixed"
+                  prefixText="₹"
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   value={fixedRewardInr}
                   onChange={(e) => setFixedRewardInr(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                  className="tabular-nums"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Reward Pool (₹)
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-pool">Reward Pool (₹)</FieldLabel>
+              <Input
+                id="wiz-pool"
+                prefixText="₹"
                 type="number"
+                inputMode="numeric"
                 min={500}
                 required
                 value={poolInr}
                 onChange={(e) => setPoolInr(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                className="tabular-nums"
               />
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Min Views
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-min-views">Min Views</FieldLabel>
+              <Input
+                id="wiz-min-views"
                 type="number"
+                inputMode="numeric"
                 min={0}
                 value={minViews}
                 onChange={(e) => setMinViews(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                className="tabular-nums"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Min Followers
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-min-followers">Min Followers</FieldLabel>
+              <Input
+                id="wiz-min-followers"
                 type="number"
+                inputMode="numeric"
                 min={0}
                 value={minFollowers}
                 onChange={(e) => setMinFollowers(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                className="tabular-nums"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Cap / Clip (₹)
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-cap-clip">Cap / Clip (₹)</FieldLabel>
+              <Input
+                id="wiz-cap-clip"
+                prefixText="₹"
                 type="number"
+                inputMode="numeric"
                 min={100}
                 value={maxPerSubmissionInr}
                 onChange={(e) => setMaxPerSubmissionInr(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                className="tabular-nums"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Cap / Creator (₹)
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-cap-creator">Cap / Creator (₹)</FieldLabel>
+              <Input
+                id="wiz-cap-creator"
+                prefixText="₹"
                 type="number"
+                inputMode="numeric"
                 min={100}
                 value={maxPerCreatorInr}
                 onChange={(e) => setMaxPerCreatorInr(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums"
+                className="tabular-nums"
               />
             </div>
           </div>

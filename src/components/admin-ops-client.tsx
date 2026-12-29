@@ -7,6 +7,8 @@ import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, ShieldCheck } fro
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { Button } from "./ui/button";
 import { Badge, Card } from "./ui/card";
+import { Input } from "./ui/form";
+import { PageHeader } from "./ui/page-header";
 
 export function AdminOpsClient({
   isAdminRole,
@@ -136,33 +138,31 @@ export function AdminOpsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Admin Operations &amp; Ledger</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Double-entry invariant monitoring, hold releases, fraud clawbacks, and withdrawal settlement.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!isAdminRole || busy === "scan_fraud"}
-            onClick={() => runAction({ action: "scan_fraud" }, "scan_fraud", "Anomaly scan complete.")}
-          >
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Run Anomaly Scan
-          </Button>
-          <Button variant="outline" size="sm" onClick={syncAll} disabled={busy === "sync_all"}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Run Global View Sync
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Admin Operations &amp; Ledger"
+        subtitle="Double-entry invariant monitoring, hold releases, fraud clawbacks, and Razorpay payout settlements."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!isAdminRole || busy === "scan_fraud"}
+              onClick={() => runAction({ action: "scan_fraud" }, "scan_fraud", "Anomaly scan complete.")}
+            >
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              Run Anomaly Scan
+            </Button>
+            <Button variant="outline" size="sm" onClick={syncAll} disabled={busy === "sync_all"}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Run Global View Sync
+            </Button>
+          </>
+        }
+      />
 
       {!isAdminRole && (
         <Card className="border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] p-4 text-xs text-[var(--status-warning)]">
-          Switch the top-bar workspace toggle to <strong>Admin</strong> to execute hold releases, fraud clawbacks, and withdrawal settlements.
+          Sign in with an authorized administrator email listed in <code className="font-mono">ADMIN_EMAILS</code> to execute hold releases, fraud clawbacks, and withdrawal settlements.
         </Card>
       )}
 
@@ -252,15 +252,16 @@ export function AdminOpsClient({
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <input
+                  <Input
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     value={verifiedInputs[item.id] ?? String(item.reportedViews || item.currentViews)}
                     onChange={(e) =>
                       setVerifiedInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
                     }
                     aria-label="Verified views"
-                    className="h-8 w-28 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 text-xs tabular-nums"
+                    className="h-9 w-28 text-xs tabular-nums"
                   />
                   <Button
                     size="sm"
@@ -366,11 +367,11 @@ export function AdminOpsClient({
                           runAction(
                             { action: "finalize_withdrawal", withdrawalId: w.id, outcome: "failed" },
                             w.id,
-                            "Simulated failure — funds reverted to Available."
+                            "Payout marked failed — funds reverted to Available."
                           )
                         }
                       >
-                        Simulate Fail &amp; Revert
+                        Mark Failed &amp; Revert
                       </Button>
                     </>
                   )}

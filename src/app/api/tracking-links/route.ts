@@ -1,25 +1,16 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/rbac";
 
 const CreateLinkSchema = z.object({
   campaignId: z.string().uuid(),
 });
 
 export async function POST(req: Request) {
-  const supabase = await createServerSupabase();
-  const admin = createAdminSupabase();
-  if (!supabase || !admin) {
-    return NextResponse.json({ error: "Supabase not configured" }, { status: 503 });
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireRole(["creator", "admin"], "Only Creator accounts can generate attribution links.");
+  if (!auth.ok) return auth.response;
+  const { user, admin } = auth;
 
   const body = await req.json().catch(() => null);
   const parsed = CreateLinkSchema.safeParse(body);

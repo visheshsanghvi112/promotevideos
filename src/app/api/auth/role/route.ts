@@ -5,6 +5,7 @@ import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server
 
 const RoleSchema = z.object({
   role: z.enum(["creator", "brand", "admin"]),
+  orgName: z.string().min(2).max(80).optional(),
 });
 
 export async function POST(req: Request) {
@@ -24,36 +25,55 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = RoleSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid role payload" }, { status: 400 });
   }
 
-  const { role } = parsed.data;
+  const { role, orgName } = parsed.data;
 
-  // Never allow unprivileged users to self-promote to admin in production
+  const { data: currentProfile } = await admin
+    .from("profiles")
+    .select("role, username, onboarding_completed")
+    .eq("id", user.id)
+    .single();
+
+  if (!currentProfile) {
+    return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+  }
+
+  const isAllowlistedAdmin = currentProfile.role === "admin" || isAdminEmail(user.email);
+
   if (role === "admin") {
-    const { data: currentProfile } = await admin
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-    if (currentProfile?.role !== "admin" && !isAdminEmail(user.email)) {
+    if (!isAllowlistedAdmin) {
       return NextResponse.json(
         { error: "Admin access requires an authorized operator account." },
         { status: 403 }
       );
     }
+  } else if (currentProfile.onboarding_completed && currentProfile.role !== role && !isAllowlistedAdmin) {
+    // Strictly isolate Creator and Brand accounts once onboarding is finalized
+    return NextResponse.json(
+      {
+        error:
+          "Creator and Brand workspaces are strictly separated. Register a separate account email to use the other workspace.",
+      },
+      { status: 403 }
+    );
   }
 
   const { error: updateErr } = await admin
     .from("profiles")
-    .update({ role, updated_at: new Date().toISOString() })
+    .update({
+      role,
+      onboarding_completed: true,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", user.id);
 
   if (updateErr) {
     return NextResponse.json({ error: updateErr.message }, { status: 500 });
   }
 
-  // Ensure brand workspace exists when switching to brand
+  // Provision brand workspace when finalizing onboarding as a brand
   if (role === "brand") {
     const { data: existingOrg } = await admin
       .from("org_members")
@@ -63,18 +83,12 @@ export async function POST(req: Request) {
       .maybeSingle();
 
     if (!existingOrg) {
-      const slug = `brand-${user.id.slice(0, 8)}`;
-      const { data: profile } = await admin
-        .from("profiles")
-        .select("username")
-        .eq("id", user.id)
-        .single();
-
+      const slug = `brand-${user.id.slice(0, 8)}-${Date.now().toString().slice(-4)}`;
       const { data: org } = await admin
         .from("organizations")
         .insert({
           owner_id: user.id,
-          name: `${profile?.username ?? "Brand"} Studio`,
+          name: orgName?.trim() || `${currentProfile.username ?? "Brand"} Studio`,
           slug,
         })
         .select("id")
@@ -90,5 +104,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, role });
+  return NextResponse.json({ ok: true, role, onboardingCompleted: true });
 }

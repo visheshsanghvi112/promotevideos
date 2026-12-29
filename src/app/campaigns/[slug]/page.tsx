@@ -32,6 +32,7 @@ export default async function CampaignDetailPage({
     platform: string;
     post_url: string;
     status: string;
+    draft_status: string;
     current_views: number;
     reported_views: number;
     proof_screenshot_url: string | null;
@@ -81,7 +82,7 @@ export default async function CampaignDetailPage({
           .eq("status", "verified"),
         supabase
           .from("content_submissions")
-          .select("id, platform, post_url, status, current_views, reported_views, proof_screenshot_url, accrued_minor, rejection_reason")
+          .select("id, platform, post_url, status, draft_status, current_views, reported_views, proof_screenshot_url, accrued_minor, rejection_reason")
           .eq("campaign_id", campaign.id)
           .eq("user_id", session.user.id)
           .order("created_at", { ascending: false }),
@@ -117,6 +118,7 @@ export default async function CampaignDetailPage({
     <AppShell session={session}>
       <CampaignDetailClient
         campaign={campaign}
+        viewerRole={session.user?.role ?? null}
         isLoggedIn={Boolean(session.user)}
         isPreviewMode={session.mode === "preview"}
         hasJoined={hasJoined}
