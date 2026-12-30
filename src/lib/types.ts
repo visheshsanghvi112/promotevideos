@@ -15,6 +15,8 @@ export interface CampaignDTO {
     | "ended"
     | "completed"
     | "cancelled";
+  visibility?: "public" | "invite_only";
+  inviteCode?: string | null;
   rewardModel: "cpm" | "fixed" | "hybrid";
   currency: "INR" | "USD";
   cpmMinor: number;

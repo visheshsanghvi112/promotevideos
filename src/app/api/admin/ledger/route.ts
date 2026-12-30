@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { notifyUser } from "@/lib/notify";
 
 const AdminActionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -12,6 +13,8 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     action: z.literal("finalize_withdrawal"),
     withdrawalId: z.string().uuid(),
     outcome: z.enum(["settled", "failed"]),
+    providerRef: z.string().trim().max(120).optional(),
+    failureReason: z.string().trim().max(300).optional(),
   }),
   z.object({
     action: z.literal("scan_fraud"),
@@ -21,6 +24,21 @@ const AdminActionSchema = z.discriminatedUnion("action", [
     flagId: z.string().uuid(),
     decision: z.enum(["cleared", "confirmed_abuse"]),
     notes: z.string().max(500).optional(),
+  }),
+  z.object({
+    action: z.literal("review_verification"),
+    requestId: z.string().uuid(),
+    decision: z.enum(["approved", "rejected"]),
+    notes: z.string().max(500).optional(),
+  }),
+  z.object({
+    action: z.literal("reply_ticket"),
+    ticketId: z.string().uuid(),
+    status: z.enum(["in_progress", "resolved", "closed"]),
+    response: z.string().trim().min(2).max(2000),
+  }),
+  z.object({
+    action: z.literal("run_deletions"),
   }),
 ]);
 
@@ -43,23 +61,40 @@ export async function GET() {
     return NextResponse.json({ error: "Admin workspace required" }, { status: 403 });
   }
 
-  const [{ data: entries }, { data: withdrawals }, { data: pendingWallets }, { data: flags }, { data: logs }] =
-    await Promise.all([
-      admin.from("ledger_entries").select("direction, amount_minor"),
-      admin
-        .from("withdrawal_requests")
-        .select("*, profiles(username)")
-        .order("created_at", { ascending: false })
-        .limit(50),
-      admin
-        .from("wallet_accounts")
-        .select("owner_id, balance_minor, profiles:owner_id(username)")
-        .eq("owner_type", "user")
-        .eq("bucket", "pending")
-        .gt("balance_minor", 0),
-      admin.from("fraud_flags").select("*").order("created_at", { ascending: false }).limit(30),
-      admin.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(30),
-    ]);
+  const [
+    { data: entries },
+    { data: withdrawals },
+    { data: pendingWallets },
+    { data: flags },
+    { data: logs },
+    { data: verifications },
+    { data: tickets },
+  ] = await Promise.all([
+    admin.from("ledger_entries").select("direction, amount_minor"),
+    admin
+      .from("withdrawal_requests")
+      .select("*, profiles!withdrawal_requests_user_id_fkey(username)")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    admin
+      .from("wallet_accounts")
+      .select("owner_id, balance_minor, profiles:owner_id(username)")
+      .eq("owner_type", "user")
+      .eq("bucket", "pending")
+      .gt("balance_minor", 0),
+    admin.from("fraud_flags").select("*").order("created_at", { ascending: false }).limit(30),
+    admin.from("audit_logs").select("*").order("created_at", { ascending: false }).limit(30),
+    admin
+      .from("verification_requests")
+      .select("*, profiles!verification_requests_user_id_fkey(username)")
+      .order("created_at", { ascending: false })
+      .limit(30),
+    admin
+      .from("support_tickets")
+      .select("*, profiles!support_tickets_user_id_fkey(username)")
+      .order("created_at", { ascending: false })
+      .limit(30),
+  ]);
 
   let totalDebitsMinor = 0;
   let totalCreditsMinor = 0;
@@ -79,6 +114,8 @@ export async function GET() {
     pendingCreatorBalances: pendingWallets ?? [],
     fraudFlags: flags ?? [],
     auditLogs: logs ?? [],
+    verificationRequests: verifications ?? [],
+    supportTickets: tickets ?? [],
   });
 }
 
@@ -121,6 +158,13 @@ export async function POST(req: Request) {
       entity_type: "user",
       entity_id: parsed.data.userId,
       metadata: data ?? {},
+    });
+    await notifyUser({
+      admin,
+      userId: parsed.data.userId,
+      title: "Earnings released to Available",
+      body: "Your pending hold balance is now available to withdraw directly via Razorpay.",
+      href: "/wallet",
     });
     return NextResponse.json({ ok: true, result: data });
   }
@@ -175,12 +219,34 @@ export async function POST(req: Request) {
     }
 
     if (parsed.data.decision === "confirmed_abuse" && flag.entity_type === "submission") {
+      const { data: subRow } = await admin
+        .from("content_submissions")
+        .select("user_id")
+        .eq("id", flag.entity_id)
+        .maybeSingle();
+
       const { data: clawRes, error: clawErr } = await admin.rpc("clawback_submission_earnings", {
         p_submission_id: flag.entity_id,
         p_reason: parsed.data.notes ?? "Confirmed inorganic traffic",
         p_idempotency_key: `claw_${flag.id}`,
       });
       if (clawErr) return NextResponse.json({ error: clawErr.message }, { status: 500 });
+
+      if (subRow?.user_id) {
+        await admin.rpc("award_creator_xp", {
+          p_user_id: subRow.user_id,
+          p_xp_delta: -200,
+          p_reputation_delta: -15,
+        });
+        await notifyUser({
+          admin,
+          userId: subRow.user_id,
+          title: "Submission flagged & clawed back",
+          body: parsed.data.notes ?? "Confirmed inorganic traffic led to a reward reversal.",
+          href: "/my-campaigns",
+        });
+      }
+
       await admin.from("audit_logs").insert({
         actor_id: user.id,
         action: "fraud.clawback",
@@ -203,24 +269,159 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, decision: parsed.data.decision });
   }
 
-  const { data, error } = await admin.rpc("finalize_withdrawal", {
+  if (parsed.data.action === "review_verification") {
+    const { data: vReq } = await admin
+      .from("verification_requests")
+      .select("*")
+      .eq("id", parsed.data.requestId)
+      .single();
+
+    if (!vReq) {
+      return NextResponse.json({ error: "Verification request not found" }, { status: 404 });
+    }
+
+    await admin
+      .from("verification_requests")
+      .update({
+        status: parsed.data.decision,
+        reviewer_notes: parsed.data.notes ?? null,
+        reviewed_by: user.id,
+        resolved_at: new Date().toISOString(),
+      })
+      .eq("id", vReq.id);
+
+    const nextEntityStatus = parsed.data.decision === "approved" ? "verified" : "unverified";
+    if (vReq.subject_type === "creator_kyc") {
+      await admin.from("profiles").update({ kyc_status: nextEntityStatus }).eq("id", vReq.user_id);
+      if (parsed.data.decision === "approved") {
+        await admin.rpc("award_creator_xp", {
+          p_user_id: vReq.user_id,
+          p_xp_delta: 250,
+          p_reputation_delta: 5,
+        });
+      }
+    } else if (vReq.org_id) {
+      await admin.from("organizations").update({ kyb_status: nextEntityStatus }).eq("id", vReq.org_id);
+    }
+
+    await admin.from("audit_logs").insert({
+      actor_id: user.id,
+      action: `verification.${parsed.data.decision}`,
+      entity_type: vReq.subject_type,
+      entity_id: vReq.id,
+      metadata: { notes: parsed.data.notes ?? null },
+    });
+
+    await notifyUser({
+      admin,
+      userId: vReq.user_id,
+      title:
+        parsed.data.decision === "approved"
+          ? `${vReq.subject_type === "creator_kyc" ? "KYC" : "KYB"} verification approved`
+          : `${vReq.subject_type === "creator_kyc" ? "KYC" : "KYB"} verification requires updates`,
+      body:
+        parsed.data.decision === "approved"
+          ? "Your identity/business verification badge is now active."
+          : `Reviewer note: ${parsed.data.notes || "Please upload a clearer valid document."}`,
+      href: "/settings",
+    });
+
+    return NextResponse.json({ ok: true, decision: parsed.data.decision });
+  }
+
+  if (parsed.data.action === "reply_ticket") {
+    const { data: ticket, error } = await admin
+      .from("support_tickets")
+      .update({
+        status: parsed.data.status,
+        admin_response: parsed.data.response,
+        resolved_by: user.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", parsed.data.ticketId)
+      .select("id, user_id, subject")
+      .single();
+
+    if (error || !ticket) {
+      return NextResponse.json({ error: error?.message ?? "Ticket not found" }, { status: 404 });
+    }
+
+    await admin.from("audit_logs").insert({
+      actor_id: user.id,
+      action: `support.ticket_${parsed.data.status}`,
+      entity_type: "support_ticket",
+      entity_id: ticket.id,
+      metadata: { status: parsed.data.status },
+    });
+
+    await notifyUser({
+      admin,
+      userId: ticket.user_id,
+      title: `Support reply: ${ticket.subject}`,
+      body: parsed.data.response,
+      href: "/support",
+    });
+
+    return NextResponse.json({ ok: true, ticket });
+  }
+
+  if (parsed.data.action === "run_deletions") {
+    const { data, error } = await admin.rpc("execute_due_account_deletions", { p_grace_days: 7 });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, result: data });
+  }
+
+  // finalize_withdrawal with real operator UTR / reference support
+  const finalRef =
+    parsed.data.providerRef?.trim() ||
+    (parsed.data.outcome === "settled"
+      ? `MANUAL_UTR_${parsed.data.withdrawalId.slice(0, 8).toUpperCase()}`
+      : "OPERATOR_REVERTED");
+
+  const { data: wdRow, error } = await admin.rpc("finalize_withdrawal", {
     p_withdrawal_id: parsed.data.withdrawalId,
     p_outcome: parsed.data.outcome,
-    p_provider_ref:
-      parsed.data.outcome === "settled"
-        ? `rzpx_test_${Math.random().toString(36).slice(2, 10)}`
-        : "test_bank_timeout",
+    p_provider_ref: finalRef,
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await admin
+    .from("withdrawal_requests")
+    .update({
+      settled_by: user.id,
+      ...(parsed.data.outcome === "failed" && parsed.data.failureReason
+        ? { failure_reason: parsed.data.failureReason }
+        : {}),
+    })
+    .eq("id", parsed.data.withdrawalId);
+
+  const { data: wd } = await admin
+    .from("withdrawal_requests")
+    .select("user_id, amount_minor")
+    .eq("id", parsed.data.withdrawalId)
+    .maybeSingle();
+
+  if (wd?.user_id) {
+    await notifyUser({
+      admin,
+      userId: wd.user_id,
+      title: parsed.data.outcome === "settled" ? "Withdrawal settled!" : "Withdrawal failed & reverted",
+      body:
+        parsed.data.outcome === "settled"
+          ? `Your withdrawal of ₹${(Number(wd.amount_minor) / 100).toFixed(2)} has settled (Ref: ${finalRef}).`
+          : `Your payout was reverted safely to Available balance.${parsed.data.failureReason ? ` Reason: ${parsed.data.failureReason}` : ""}`,
+      href: "/wallet",
+    });
+  }
 
   await admin.from("audit_logs").insert({
     actor_id: user.id,
     action: `withdrawal.${parsed.data.outcome}`,
     entity_type: "withdrawal_request",
     entity_id: parsed.data.withdrawalId,
-    metadata: data ?? {},
+    metadata: { providerRef: finalRef, ...(wdRow ?? {}) },
   });
 
-  return NextResponse.json({ ok: true, result: data });
+  return NextResponse.json({ ok: true, result: wdRow, providerRef: finalRef });
 }

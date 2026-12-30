@@ -1,24 +1,59 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { CampaignDetailClient } from "@/components/campaign-detail-client";
-import { getViewerSession, listPublicCampaigns } from "@/lib/data-service";
-import { maskUsername } from "@/lib/format";
+import { getCampaignBySlugForViewer, getViewerSession } from "@/lib/data-service";
+import { formatMoney, maskUsername } from "@/lib/format";
 import { createAdminSupabase, createServerSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function CampaignDetailPage({
+export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ invite?: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const { invite } = await searchParams;
+  const session = await getViewerSession();
+  const campaign = await getCampaignBySlugForViewer({
+    slug,
+    userId: session.user?.id,
+    role: session.user?.role,
+    inviteCode: invite ?? null,
+  });
+  if (!campaign) {
+    return { title: "Campaign Not Found — Velo" };
+  }
+  const rate =
+    campaign.rewardModel === "fixed"
+      ? `${formatMoney(campaign.fixedRewardMinor, campaign.currency)} / post`
+      : `${formatMoney(campaign.cpmMinor, campaign.currency)} / 1k views`;
+  return {
+    title: `${campaign.title} (${rate}) — Velo`,
+    description: campaign.description.slice(0, 155),
+  };
+}
+
+export default async function CampaignDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ invite?: string }>;
 }) {
   const { slug } = await params;
-  const [session, campaigns] = await Promise.all([
-    getViewerSession(),
-    listPublicCampaigns(),
-  ]);
+  const { invite } = await searchParams;
+  const session = await getViewerSession();
 
-  const campaign = campaigns.find((c) => c.slug === slug);
+  const campaign = await getCampaignBySlugForViewer({
+    slug,
+    userId: session.user?.id,
+    role: session.user?.role,
+    inviteCode: invite ?? null,
+  });
   if (!campaign) {
     notFound();
   }
@@ -119,6 +154,7 @@ export default async function CampaignDetailPage({
       <CampaignDetailClient
         campaign={campaign}
         viewerRole={session.user?.role ?? null}
+        inviteCode={invite ?? null}
         isLoggedIn={Boolean(session.user)}
         isPreviewMode={session.mode === "preview"}
         hasJoined={hasJoined}

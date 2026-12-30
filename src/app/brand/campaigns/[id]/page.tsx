@@ -145,8 +145,11 @@ export default async function BrandCampaignManagePage({
       <BrandModerationClient
         campaign={{
           id: campaign.id,
+          slug: campaign.slug,
           title: campaign.title,
           status: campaign.status,
+          visibility: (campaign.visibility as "public" | "invite_only") ?? "public",
+          inviteCode: campaign.invite_code ?? null,
           fundedPoolMinor: Number(budget?.funded_pool_minor ?? 0),
           remainingPoolMinor: Number(budget?.remaining_pool_minor ?? 0),
           accruedMinor: Number(budget?.accrued_minor ?? 0),

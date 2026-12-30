@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { maybeRecordReferralReward, notifyUser } from "@/lib/notify";
 
 const VerifyViewsSchema = z.object({
   verifiedViews: z.number().int().min(0).max(500_000_000),
@@ -136,8 +137,20 @@ export async function POST(
     },
   });
 
-  await admin.from("notifications").insert({
-    user_id: submission.user_id,
+  if (Number((rpcRes as { delta_minor?: number } | null)?.delta_minor ?? 0) > 0) {
+    await Promise.all([
+      admin.rpc("award_creator_xp", {
+        p_user_id: submission.user_id,
+        p_xp_delta: 50,
+        p_reputation_delta: 0.5,
+      }),
+      maybeRecordReferralReward(admin, submission.user_id, submissionId),
+    ]);
+  }
+
+  await notifyUser({
+    admin,
+    userId: submission.user_id,
     title: "Views verified & ledger updated",
     body: `${parsed.data.verifiedViews.toLocaleString("en-US")} verified views recorded on ${campaignRel?.title ?? "your campaign"}.`,
     href: "/my-campaigns",

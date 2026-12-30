@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Check, CreditCard, Download, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, TrendingUp, UserPlus, X } from "lucide-react";
+import { Check, Copy, CreditCard, Download, ExternalLink, FileText, Pause, Play, RefreshCw, RotateCcw, ShieldCheck, TrendingUp, UserPlus, X } from "lucide-react";
 import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { openRazorpayCheckout } from "@/lib/razorpay-checkout";
 import { PerformanceChart } from "./performance-chart";
@@ -25,8 +25,11 @@ export function BrandModerationClient({
 }: {
   campaign: {
     id: string;
+    slug?: string;
     title: string;
     status: string;
+    visibility?: "public" | "invite_only";
+    inviteCode?: string | null;
     fundedPoolMinor: number;
     remainingPoolMinor: number;
     accruedMinor: number;
@@ -70,6 +73,48 @@ export function BrandModerationClient({
   const [showTopUp, setShowTopUp] = useState(campaign.status === "pending_funding");
   const [inviteTarget, setInviteTarget] = useState("");
   const [inviteRole, setInviteRole] = useState<"reviewer" | "manager" | "finance">("reviewer");
+  const [creatorInviteTarget, setCreatorInviteTarget] = useState("");
+  const [currentInviteCode, setCurrentInviteCode] = useState<string | null>(campaign.inviteCode ?? null);
+
+  async function rotateInviteCode() {
+    setBusyId("rotate_invite");
+    try {
+      const res = await fetch(`/api/campaigns/${campaign.id}/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "rotate_code" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to rotate invite code");
+        return;
+      }
+      setCurrentInviteCode(data.inviteCode);
+      toast.success("Invite link rotated");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function inviteCreator() {
+    setBusyId("invite_creator");
+    try {
+      const res = await fetch(`/api/campaigns/${campaign.id}/invite`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "invite_creator", usernameOrEmail: creatorInviteTarget }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to invite creator");
+        return;
+      }
+      toast.success("Creator invited!");
+      setCreatorInviteTarget("");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   const totalViews = submissions.reduce((sum, s) => sum + s.currentViews, 0);
   const approvedCount = submissions.filter((s) =>
@@ -731,6 +776,69 @@ export function BrandModerationClient({
           </div>
         )}
       </Card>
+
+      {/* Invite-Only Controls */}
+      {campaign.visibility === "invite_only" && (
+        <Card className="space-y-4 border-[var(--accent)]/25 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">Invite-Only Access Link</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Hidden from the public marketplace. Only invited creators or holders of this secret link can join.
+              </p>
+            </div>
+            <Badge tone="accent">Invite Only</Badge>
+          </div>
+          {currentInviteCode && campaign.slug && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <code className="flex-1 truncate rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs">
+                {`/campaigns/${campaign.slug}?invite=${currentInviteCode}`}
+              </code>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    navigator.clipboard.writeText(
+                      `${window.location.origin}/campaigns/${campaign.slug}?invite=${currentInviteCode}`
+                    );
+                    toast.success("Invite link copied!");
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy Link
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busyId === "rotate_invite"}
+                  onClick={rotateInviteCode}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Rotate Code
+                </Button>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              aria-label="Creator email or username"
+              value={creatorInviteTarget}
+              onChange={(e) => setCreatorInviteTarget(e.target.value)}
+              placeholder="Invite creator by username or email"
+              className="flex-1"
+            />
+            <Button
+              size="md"
+              variant="primary"
+              disabled={!creatorInviteTarget.trim() || busyId === "invite_creator"}
+              onClick={inviteCreator}
+            >
+              Send Creator Invite
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* Invite Brand Team Member */}
       <Card className="p-6">

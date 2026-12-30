@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { maybeRecordReferralReward, notifyUser } from "@/lib/notify";
 import { fetchYouTubeVideoStats } from "@/lib/youtube";
 
 const ReviewSchema = z.object({
@@ -137,7 +138,7 @@ export async function POST(
       }
     }
     if (campRel.reward_model !== "cpm" || views > 0) {
-      await admin.rpc("record_view_snapshot_and_accrue", {
+      const { data: accRes } = await admin.rpc("record_view_snapshot_and_accrue", {
         p_submission_id: submissionId,
         p_idempotency_key: `approve_${submissionId}_${Date.now()}`,
         p_views: views,
@@ -145,11 +146,26 @@ export async function POST(
         p_comments: comments,
         p_shares: Number(submission.shares_count ?? 0),
       });
+      if (Number((accRes as { delta_minor?: number } | null)?.delta_minor ?? 0) > 0) {
+        await maybeRecordReferralReward(admin, submission.user_id, submissionId);
+      }
     }
+    await admin.rpc("award_creator_xp", {
+      p_user_id: submission.user_id,
+      p_xp_delta: 100,
+      p_reputation_delta: 1,
+    });
+  } else if (parsed.data.decision === "denied") {
+    await admin.rpc("award_creator_xp", {
+      p_user_id: submission.user_id,
+      p_xp_delta: 0,
+      p_reputation_delta: -2,
+    });
   }
 
-  await admin.from("notifications").insert({
-    user_id: submission.user_id,
+  await notifyUser({
+    admin,
+    userId: submission.user_id,
     title:
       parsed.data.decision === "approved"
         ? "Submission approved"

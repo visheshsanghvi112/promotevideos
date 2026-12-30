@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { maybeRecordReferralReward } from "@/lib/notify";
 
 const BulkReviewSchema = z.object({
   campaignId: z.string().uuid(),
@@ -81,15 +82,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  if (input.decision === "approved" && campaign.status === "active" && campaign.reward_model !== "cpm") {
+  if (input.decision === "approved" && campaign.status === "active") {
     for (const s of updatedSubs ?? []) {
-      await admin.rpc("record_view_snapshot_and_accrue", {
-        p_submission_id: s.id,
-        p_idempotency_key: `bulk_approve_${s.id}_${Date.now()}`,
-        p_views: Number(s.current_views ?? 0),
-        p_likes: Number(s.likes_count ?? 0),
-        p_comments: Number(s.comments_count ?? 0),
-        p_shares: Number(s.shares_count ?? 0),
+      if (campaign.reward_model !== "cpm") {
+        const { data: accRes } = await admin.rpc("record_view_snapshot_and_accrue", {
+          p_submission_id: s.id,
+          p_idempotency_key: `bulk_approve_${s.id}_${Date.now()}`,
+          p_views: Number(s.current_views ?? 0),
+          p_likes: Number(s.likes_count ?? 0),
+          p_comments: Number(s.comments_count ?? 0),
+          p_shares: Number(s.shares_count ?? 0),
+        });
+        if (Number((accRes as { delta_minor?: number } | null)?.delta_minor ?? 0) > 0) {
+          await maybeRecordReferralReward(admin, s.user_id, s.id);
+        }
+      }
+      await admin.rpc("award_creator_xp", {
+        p_user_id: s.user_id,
+        p_xp_delta: 100,
+        p_reputation_delta: 1,
       });
     }
   }

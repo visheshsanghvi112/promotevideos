@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getRazorpayClient } from "@/lib/razorpay";
 import { isRazorpayConfigured } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { requireRole } from "@/lib/rbac";
 
 const CreateOrderSchema = z.object({
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   const auth = await requireRole(["brand", "admin"], "Only Brand accounts can fund campaign escrow.");
   if (!auth.ok) return auth.response;
   const { user, admin } = auth;
+  const rl = checkRateLimit({ key: `rzp_order:${user.id}`, limit: 10, windowMs: 60_000 });
+  if (!rl.ok) return rl.response;
 
   const body = await req.json().catch(() => null);
   const parsed = CreateOrderSchema.safeParse(body);

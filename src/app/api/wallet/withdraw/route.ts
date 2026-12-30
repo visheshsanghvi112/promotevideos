@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/rbac";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { initiateRazorpayXPayout } from "@/lib/razorpayx";
 
 const MIN_WITHDRAWAL_MINOR = 50000; // ₹500.00
@@ -55,6 +56,8 @@ export async function POST(req: Request) {
   );
   if (!auth.ok) return auth.response;
   const { user, admin } = auth;
+  const rl = checkRateLimit({ key: `withdraw:${user.id}`, limit: 5, windowMs: 60_000 });
+  if (!rl.ok) return rl.response;
 
   const body = await req.json().catch(() => null);
   const parsed = WithdrawSchema.safeParse(body);

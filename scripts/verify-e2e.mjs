@@ -93,7 +93,7 @@ async function run() {
     assert.equal(health.status, 200, "Health endpoint should return 200");
     assert.equal(health.json?.ok, true, "Health check ok must be true");
 
-    for (const p of ["/", "/campaigns", "/leaderboard", "/users", "/faq", "/terms", "/privacy", "/auth", "/setup"]) {
+    for (const p of ["/", "/campaigns", "/leaderboard", "/users", "/faq", "/terms", "/privacy", "/auth", "/setup", "/support", "/robots.txt", "/sitemap.xml", "/manifest.webmanifest"]) {
       const r = await fetch(`${BASE_URL}${p}`);
       assert.equal(r.status, 200, `Public route ${p} returned ${r.status}`);
     }
@@ -507,9 +507,11 @@ async function run() {
         action: "finalize_withdrawal",
         withdrawalId: wdRes.json.result.withdrawal_id,
         outcome: "settled",
+        providerRef: `UTR_E2E_${suffix}`,
       }),
     });
     assert.equal(settleRes.status, 200, `Admin withdrawal settle failed: ${settleRes.text}`);
+    assert.equal(settleRes.json?.providerRef, `UTR_E2E_${suffix}`, "Expected operator UTR persisted");
 
     // Double-entry reconciliation + Refund remaining campaign pool + Soft deletion toggle + Brand/Creator UI routes
     const ledgerCheck = await apiJson("/api/admin/ledger", { headers: { Cookie: adminCookie } });
@@ -614,6 +616,114 @@ async function run() {
       body: JSON.stringify({ action: "schedule" }),
     });
     assert.equal(delReqRes.status, 200, "Soft deletion scheduling failed");
+
+    // 11. KYC verification request + Admin approval + +250 XP check
+    const kycRes = await apiJson("/api/verification", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        subjectType: "creator_kyc",
+        legalName: "E2E Creator Legal",
+        taxId: "ABCDE1234F",
+        documentUrl: upJson.url,
+      }),
+    });
+    assert.equal(kycRes.status, 200, `KYC submission failed: ${kycRes.text}`);
+    assert(kycRes.json.request.tax_id_masked.endsWith("234F"), "Expected masked PAN ending in 234F");
+
+    const kycApproveRes = await apiJson("/api/admin/ledger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        action: "review_verification",
+        requestId: kycRes.json.request.id,
+        decision: "approved",
+      }),
+    });
+    assert.equal(kycApproveRes.status, 200, `KYC approval failed: ${kycApproveRes.text}`);
+
+    const { data: creatorProfCheck } = await admin
+      .from("profiles")
+      .select("kyc_status, xp_points")
+      .eq("id", creatorId)
+      .single();
+    assert.equal(creatorProfCheck?.kyc_status, "verified", "Expected KYC verified status");
+    assert((creatorProfCheck?.xp_points ?? 0) >= 250, "Expected XP awarded on approval & KYC");
+
+    // 12. Support ticket creation + Admin resolution
+    const ticketRes = await apiJson("/api/support", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({
+        category: "payout",
+        subject: `E2E Payout Question ${suffix}`,
+        message: "Checking support & dispute resolution end-to-end flow.",
+      }),
+    });
+    assert.equal(ticketRes.status, 200, `Support ticket create failed: ${ticketRes.text}`);
+
+    const replyRes = await apiJson("/api/admin/ledger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        action: "reply_ticket",
+        ticketId: ticketRes.json.ticket.id,
+        status: "resolved",
+        response: "Verified and resolved by automated E2E.",
+      }),
+    });
+    assert.equal(replyRes.status, 200, `Support ticket reply failed: ${replyRes.text}`);
+
+    // 13. Invite-only campaign blocks uninvited creator & allows invite code holder
+    const invCampRes = await apiJson("/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: brandCookie },
+      body: JSON.stringify({
+        title: `E2E Private ${suffix}`,
+        description: "Invite-only campaign access check.",
+        visibility: "invite_only",
+        rewardModel: "cpm",
+        cpmInr: 100,
+        poolInr: 500,
+        minViews: 1000,
+        maxPerSubmissionInr: 500,
+        maxPerCreatorInr: 500,
+        minFollowers: 0,
+        platforms: ["instagram"],
+        niches: ["Tech"],
+        rulesMarkdown: "- Invite only",
+      }),
+    });
+    assert.equal(invCampRes.status, 200, `Invite-only create failed: ${invCampRes.text}`);
+    const invCampId = invCampRes.json.campaign.id;
+    const invCode = invCampRes.json.campaign.invite_code;
+    assert(invCode?.startsWith("INV-"), "Expected generated INV- code");
+
+    await admin.from("campaign_budgets").update({ funded_pool_minor: 50000, remaining_pool_minor: 50000 }).eq("campaign_id", invCampId);
+    await admin.from("campaigns").update({ status: "active" }).eq("id", invCampId);
+
+    const uninvJoinRes = await apiJson(`/api/campaigns/${invCampId}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({}),
+    });
+    assert.equal(uninvJoinRes.status, 403, "Expected 403 blocking uninvited join");
+
+    const okInvJoinRes = await apiJson(`/api/campaigns/${invCampId}/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: creatorCookie },
+      body: JSON.stringify({ inviteCode: invCode }),
+    });
+    assert.equal(okInvJoinRes.status, 200, `Expected 200 joining with valid invite code: ${okInvJoinRes.text}`);
+    await admin.from("campaigns").delete().eq("id", invCampId);
+
+    // 14. Execute due deletions RPC (should be safe no-op for newly scheduled)
+    const runDelRes = await apiJson("/api/admin/ledger", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({ action: "run_deletions" }),
+    });
+    assert.equal(runDelRes.status, 200, "Admin run_deletions RPC failed");
 
     for (const p of [`/campaigns/${campaignSlug}`, "/my-campaigns", "/wallet", "/settings", "/brand", `/brand/campaigns/${campaignId}`, "/admin"]) {
       const cookie = p === "/admin" ? adminCookie : p.startsWith("/brand") ? brandCookie : creatorCookie;

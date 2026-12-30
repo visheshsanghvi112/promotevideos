@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Lock, ShieldCheck } from "lucide-react";
@@ -8,6 +9,18 @@ import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { createAdminSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}): Promise<Metadata> {
+  const { username } = await params;
+  return {
+    title: `@${username} — Creator Portfolio · Velo`,
+    description: `Verified social reach and campaign performance portfolio for @${username} on Velo.`,
+  };
+}
 
 export default async function PublicCreatorProfilePage({
   params,
@@ -126,7 +139,15 @@ export default async function PublicCreatorProfilePage({
                 </div>
               )}
               <div>
-                <h1 className="text-xl font-semibold">{profile.display_name ?? profile.username}</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl font-semibold">{profile.display_name ?? profile.username}</h1>
+                  {profile.kyc_status === "verified" && (
+                    <Badge tone="positive">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                      Verified KYC
+                    </Badge>
+                  )}
+                </div>
                 <p className="text-sm text-[var(--text-secondary)]">@{profile.username}</p>
                 {profile.bio && (
                   <p className="mt-2 max-w-xl text-sm text-[var(--text-secondary)]">{profile.bio}</p>

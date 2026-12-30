@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/rbac";
 import { canonicalizePostUrl } from "@/lib/format";
+import { maybeRecordReferralReward } from "@/lib/notify";
 import { fetchYouTubeVideoStats } from "@/lib/youtube";
 
 const PublishSchema = z.object({
@@ -94,7 +95,7 @@ export async function POST(
   }
 
   if (campRel?.status === "active" && (campRel.reward_model !== "cpm" || views > 0)) {
-    await admin.rpc("record_view_snapshot_and_accrue", {
+    const { data: accRes } = await admin.rpc("record_view_snapshot_and_accrue", {
       p_submission_id: submissionId,
       p_idempotency_key: `publish_${submissionId}_${Date.now()}`,
       p_views: views,
@@ -102,7 +103,15 @@ export async function POST(
       p_comments: comments,
       p_shares: 0,
     });
+    if (Number((accRes as { delta_minor?: number } | null)?.delta_minor ?? 0) > 0) {
+      await maybeRecordReferralReward(admin, sub.user_id, submissionId);
+    }
   }
+  await admin.rpc("award_creator_xp", {
+    p_user_id: sub.user_id,
+    p_xp_delta: 75,
+    p_reputation_delta: 1,
+  });
 
   if (campRel?.org_id) {
     const { data: members } = await admin

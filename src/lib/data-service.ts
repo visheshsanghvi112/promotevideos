@@ -20,6 +20,9 @@ export interface ViewerSession {
     isPrivateProfile: boolean;
     notificationMode: string;
     xpPoints: number;
+    reputationScore: number;
+    kycStatus: "unverified" | "pending" | "verified";
+    referralCode: string | null;
     deletionRequestedAt: string | null;
   } | null;
   wallet: {
@@ -112,6 +115,9 @@ export async function getViewerSession(): Promise<ViewerSession> {
       isPrivateProfile: Boolean(profile?.is_private_profile),
       notificationMode: profile?.notification_mode ?? "in_app_and_email",
       xpPoints: Number(profile?.xp_points ?? 0),
+      reputationScore: Number(profile?.reputation_score ?? 100),
+      kycStatus: (profile?.kyc_status as "unverified" | "pending" | "verified") ?? "unverified",
+      referralCode: profile?.referral_code ?? null,
       deletionRequestedAt: profile?.deletion_requested_at ?? null,
     },
     wallet: {
@@ -193,6 +199,7 @@ export async function listPublicCampaigns(): Promise<CampaignDTO[]> {
       description: r.description,
       coverUrl: r.cover_url,
       status: r.status,
+      visibility: (r.visibility as "public" | "invite_only") ?? "public",
       rewardModel: r.reward_model,
       currency: r.currency,
       cpmMinor: Number(r.cpm_minor ?? 0),
@@ -221,4 +228,109 @@ export async function listPublicCampaigns(): Promise<CampaignDTO[]> {
       endAt: r.end_at,
     };
   });
+}
+
+export async function getCampaignBySlugForViewer(params: {
+  slug: string;
+  userId?: string | null;
+  role?: "creator" | "brand" | "admin" | null;
+  inviteCode?: string | null;
+}): Promise<CampaignDTO | null> {
+  if (!isSupabaseConfigured()) return null;
+  const admin = createAdminSupabase();
+  if (!admin) return null;
+
+  const { data: r } = await admin
+    .from("campaigns")
+    .select(
+      `
+      *,
+      organizations(name),
+      campaign_budgets(funded_pool_minor, accrued_minor, remaining_pool_minor)
+    `
+    )
+    .eq("slug", params.slug)
+    .maybeSingle();
+
+  if (!r) return null;
+
+  const isPubliclyVisible =
+    r.visibility === "public" &&
+    ["active", "budget_exhausted", "ended", "completed"].includes(r.status);
+
+  if (!isPubliclyVisible) {
+    let allowed = params.role === "admin";
+    if (!allowed && params.inviteCode && r.invite_code && r.invite_code === params.inviteCode.trim().toUpperCase()) {
+      allowed = true;
+    }
+    if (!allowed && params.userId) {
+      const [{ data: orgMem }, { data: inv }] = await Promise.all([
+        admin.from("org_members").select("id").eq("org_id", r.org_id).eq("user_id", params.userId).maybeSingle(),
+        admin
+          .from("campaign_invitations")
+          .select("id")
+          .eq("campaign_id", r.id)
+          .eq("invited_user_id", params.userId)
+          .in("status", ["pending", "accepted"])
+          .maybeSingle(),
+      ]);
+      allowed = Boolean(orgMem || inv);
+    }
+    if (!allowed) return null;
+  }
+
+  const { data: subs } = await admin
+    .from("content_submissions")
+    .select("status, current_views, eligible_views")
+    .eq("campaign_id", r.id);
+
+  let totalViews = 0;
+  let payableViews = 0;
+  let approvedCount = 0;
+  for (const s of subs ?? []) {
+    totalViews += Number(s.current_views ?? 0);
+    payableViews += Number(s.eligible_views ?? 0);
+    if (["approved", "tracking", "completed"].includes(s.status)) approvedCount += 1;
+  }
+
+  const budget = Array.isArray(r.campaign_budgets) ? r.campaign_budgets[0] : r.campaign_budgets;
+  const org = Array.isArray(r.organizations) ? r.organizations[0] : r.organizations;
+
+  return {
+    id: r.id,
+    slug: r.slug,
+    title: r.title,
+    brandName: org?.name ?? "Verified Brand",
+    description: r.description,
+    coverUrl: r.cover_url,
+    status: r.status,
+    visibility: (r.visibility as "public" | "invite_only") ?? "public",
+    inviteCode: null,
+    rewardModel: r.reward_model,
+    currency: r.currency,
+    cpmMinor: Number(r.cpm_minor ?? 0),
+    fixedRewardMinor: Number(r.fixed_reward_minor ?? 0),
+    minViews: Number(r.min_views ?? 0),
+    maxPerSubmissionMinor: Number(r.max_per_submission_minor ?? 0),
+    maxPerCreatorMinor: Number(r.max_per_creator_minor ?? 0),
+    minFollowers: Number(r.min_followers ?? 0),
+    platforms: r.platforms ?? [],
+    niches: r.niches ?? [],
+    geoTiers: r.geo_tiers ?? [],
+    languages: r.languages ?? [],
+    rulesMarkdown: r.rules_markdown ?? "",
+    requiredTags: r.required_tags ?? [],
+    requireDraftApproval: Boolean(r.require_draft_approval),
+    destinationUrl: r.destination_url ?? null,
+    assetLinks: Array.isArray(r.asset_links) ? r.asset_links : [],
+    fundedPoolMinor: Number(budget?.funded_pool_minor ?? 0),
+    accruedMinor: Number(budget?.accrued_minor ?? 0),
+    remainingPoolMinor: Number(budget?.remaining_pool_minor ?? 0),
+    totalViews,
+    payableViews,
+    submissionsCount: (subs ?? []).length,
+    approvedCount,
+    startAt: r.start_at,
+    endAt: r.end_at,
+  };
 }

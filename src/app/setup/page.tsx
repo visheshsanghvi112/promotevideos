@@ -22,36 +22,67 @@ export default async function SetupPage() {
     storageReady = Boolean(buckets?.some((b) => b.id === "velo-media"));
   }
 
+  let googleOAuthEnabled = false;
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    try {
+      const r = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+        headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY },
+        cache: "no-store",
+      });
+      if (r.ok) {
+        const j = (await r.json()) as { external?: { google?: boolean } };
+        googleOAuthEnabled = Boolean(j.external?.google);
+      }
+    } catch {
+      googleOAuthEnabled = false;
+    }
+  }
+
   const items = [
     {
-      name: "Supabase Project URL & Anon Key",
+      name: "Supabase PostgreSQL & Auth",
       ok: session.envStatus.supabase,
-      detail: "Free Tier PostgreSQL, Auth, and Storage (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)",
+      detail: "Connected project URL & anon key (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY)",
     },
     {
-      name: "Supabase Service Role Key & Storage (velo-media)",
+      name: "Supabase Service Role & Storage (velo-media)",
       ok: session.envStatus.supabaseAdmin && storageReady,
-      detail: "Server-only ACID ledger RPCs + brand/creator Insights proof uploads",
+      detail: "Server-only ACID ledger RPCs + KYC/KYB & Insights proof uploads",
     },
     {
-      name: "Razorpay Test API Keys",
+      name: "Google OAuth Provider",
+      ok: googleOAuthEnabled,
+      detail: "One-click sign-in via Supabase Auth → Google Provider",
+    },
+    {
+      name: `Razorpay Standard Checkout (${session.envStatus.razorpayMode === "live" ? "Live" : "Test"} Mode)`,
       ok: session.envStatus.razorpayTest,
-      detail: "Test Mode campaign escrow checkout & HMAC verification (NEXT_PUBLIC_RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET)",
+      detail: "Brand campaign escrow checkout & HMAC-SHA256 verification",
     },
     {
       name: "Razorpay Webhook Verification Secret",
       ok: session.envStatus.razorpayWebhook,
-      detail: "Idempotent webhook replay check on /api/webhooks/razorpay (RAZORPAY_WEBHOOK_SECRET)",
+      detail: "Idempotent webhook replay protection on /api/webhooks/razorpay",
+    },
+    {
+      name: "RazorpayX Automated Creator Payouts",
+      ok: session.envStatus.razorpayXPayouts,
+      detail: "Optional automated UPI/IMPS disbursal (RAZORPAYX_ACCOUNT_NUMBER); otherwise queued for manual settlement",
     },
     {
       name: "YouTube Data API v3 Key",
       ok: session.envStatus.youtubeApi,
-      detail: "Live public viewCount fetching (10,000 free units/day)",
+      detail: "Live channel ownership verification & public viewCount syncing",
     },
     {
-      name: "Scheduled View Sync & Instagram Proof Flow",
-      ok: session.envStatus.cronSecret,
-      detail: "Vercel daily cron + Brand/Admin Insights Proof verification queue",
+      name: "Scheduled Cron & Admin Allowlist",
+      ok: session.envStatus.cronSecret && session.envStatus.adminConfigured,
+      detail: "CRON_SECRET for /api/cron/sync-views + ADMIN_EMAILS for /admin access",
+    },
+    {
+      name: "Transactional Email (Resend)",
+      ok: session.envStatus.emailConfigured,
+      detail: "Optional RESEND_API_KEY + EMAIL_FROM for email notifications alongside in-app alerts",
     },
   ];
 
@@ -59,9 +90,9 @@ export default async function SetupPage() {
     <AppShell session={session}>
       <div className="mx-auto max-w-3xl space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Free-Tier Prototype Setup</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Production Readiness Status</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Live environment status for your local Next.js + Supabase Free + Razorpay Test Mode connection.
+            Live configuration diagnostics for Supabase, Razorpay, YouTube API, Auth, Email, and Admin Ops.
           </p>
         </div>
 
@@ -74,13 +105,13 @@ export default async function SetupPage() {
               </div>
               {item.ok ? (
                 <Badge tone="positive">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Connected
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Ready
                 </Badge>
               ) : (
                 <Badge tone="warning">
-                  <XCircle className="h-3.5 w-3.5" />
-                  Not set
+                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  Pending
                 </Badge>
               )}
             </div>
@@ -99,30 +130,26 @@ export default async function SetupPage() {
               </p>
             </div>
             {session.user ? (
-              campaignsCount === 0 ? (
-                <Link href="/brand/new">
-                  <Button size="sm">Launch First Campaign</Button>
-                </Link>
-              ) : (
-                <Link href="/campaigns">
-                  <Button size="sm" variant="outline">Browse Campaigns</Button>
-                </Link>
-              )
+              <Link href={session.user.role === "brand" ? "/brand/new" : "/campaigns"}>
+                <Button size="sm" variant="outline">
+                  {session.user.role === "brand" ? "Launch Campaign" : "Browse Campaigns"}
+                </Button>
+              </Link>
             ) : (
               <Link href="/auth">
-                <Button size="sm">Sign in to Launch</Button>
+                <Button size="sm">Sign in</Button>
               </Link>
             )}
           </div>
           <ol className="list-decimal space-y-2 border-t border-[var(--border-hairline)] pt-3 pl-5 text-xs text-[var(--text-secondary)]">
             <li>
-              Sign in via Email/Password or Magic Link at <code className="text-[var(--text-primary)]">/auth</code> (enable Google provider in Supabase Dashboard anytime).
+              When switching to production payments, replace <code className="text-[var(--text-primary)]">rzp_test_</code> keys with live Razorpay keys, set <code className="text-[var(--text-primary)]">NEXT_PUBLIC_APP_URL</code> to your domain, and register <code className="text-[var(--text-primary)]">/api/webhooks/razorpay</code> in Razorpay Dashboard.
             </li>
             <li>
-              Create or seed campaigns, fund escrow with Razorpay Test Mode, and submit YouTube Shorts or Instagram Reels with Insights Proof.
+              Add <code className="text-[var(--text-primary)]">RESEND_API_KEY</code> and <code className="text-[var(--text-primary)]">EMAIL_FROM</code> to enable transactional emails for payouts, reviews, KYC/KYB decisions, and support replies.
             </li>
             <li>
-              When deploying to Vercel, copy these environment variables + register <code className="text-[var(--text-primary)]">RAZORPAY_WEBHOOK_SECRET</code> in Razorpay Dashboard Webhooks.
+              Deploy to Vercel to activate the daily <code className="text-[var(--text-primary)]">/api/cron/sync-views</code> schedule (YouTube sync, T+7 hold release, and 7-day deletion execution).
             </li>
           </ol>
         </Card>

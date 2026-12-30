@@ -31,11 +31,52 @@ export default async function SettingsPage() {
     website_url: string | null;
     gstin: string | null;
     billing_address: string | null;
+    kyb_status?: string;
   } | null = null;
+
+  let referralSummary = {
+    referredCount: 0,
+    pendingBonusMinor: 0,
+    creditedBonusMinor: 0,
+  };
+
+  let latestVerificationStatus: string | null = null;
 
   if (session.user && session.mode === "live") {
     const supabase = await createServerSupabase();
     const admin = createAdminSupabase();
+
+    if (admin) {
+      const [{ data: latestVer }, { count: refCount }, { data: refRewards }] = await Promise.all([
+        admin
+          .from("verification_requests")
+          .select("status")
+          .eq("user_id", session.user.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        admin
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("referred_by_user_id", session.user.id),
+        admin
+          .from("referral_rewards")
+          .select("status, bonus_minor")
+          .eq("referrer_id", session.user.id),
+      ]);
+
+      latestVerificationStatus = latestVer?.status ?? null;
+      referralSummary = {
+        referredCount: refCount ?? 0,
+        pendingBonusMinor: (refRewards ?? [])
+          .filter((r) => r.status === "pending")
+          .reduce((s, r) => s + Number(r.bonus_minor ?? 0), 0),
+        creditedBonusMinor: (refRewards ?? [])
+          .filter((r) => r.status === "credited")
+          .reduce((s, r) => s + Number(r.bonus_minor ?? 0), 0),
+      };
+    }
+
     if (session.user.role !== "brand" && supabase) {
       const { data } = await supabase
         .from("social_accounts")
@@ -49,7 +90,7 @@ export default async function SettingsPage() {
     } else if (session.user.role === "brand" && admin) {
       const { data: mem } = await admin
         .from("org_members")
-        .select("organizations(name, website_url, gstin, billing_address)")
+        .select("organizations(name, website_url, gstin, billing_address, kyb_status)")
         .eq("user_id", session.user.id)
         .limit(1)
         .maybeSingle();
@@ -60,6 +101,7 @@ export default async function SettingsPage() {
           website_url: org.website_url ?? null,
           gstin: org.gstin ?? null,
           billing_address: org.billing_address ?? null,
+          kyb_status: org.kyb_status ?? "unverified",
         };
       }
     }
@@ -75,7 +117,13 @@ export default async function SettingsPage() {
           </Link>
         </Card>
       ) : (
-        <SettingsClient user={session.user} socialAccounts={socialAccounts} brandOrg={brandOrg} />
+        <SettingsClient
+          user={session.user}
+          socialAccounts={socialAccounts}
+          brandOrg={brandOrg}
+          referralSummary={referralSummary}
+          latestVerificationStatus={latestVerificationStatus}
+        />
       )}
     </AppShell>
   );

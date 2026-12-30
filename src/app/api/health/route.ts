@@ -27,6 +27,7 @@ export async function GET() {
 
   return NextResponse.json({
     ok: dbConnected && env.supabase && env.supabaseAdmin && env.razorpayTest,
+    paymentMode: env.razorpayMode,
     env,
     checks: {
       postgres: dbConnected,

@@ -21,9 +21,11 @@ function AuthFormInner() {
         ? "magic"
         : "login";
   const callbackError = searchParams.get("error");
+  const referralCode = (searchParams.get("ref") ?? "").trim().toUpperCase();
+  const initialRole = searchParams.get("role") === "brand" ? "brand" : "creator";
 
   const [tab, setTab] = useState<"login" | "register" | "magic">(initialTab);
-  const [role, setRole] = useState<"creator" | "brand">("creator");
+  const [role, setRole] = useState<"creator" | "brand">(initialRole);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -70,6 +72,7 @@ function AuthFormInner() {
             data: {
               username: username.trim().toLowerCase(),
               role,
+              ...(referralCode ? { referral_code: referralCode } : {}),
             },
           },
         });
@@ -252,6 +255,12 @@ function AuthFormInner() {
           {magicSent && tab === "magic" && (
             <div className="mt-4 rounded-xl bg-[var(--status-positive-bg)] p-3 text-xs text-[var(--status-positive)]">
               Magic link sent to <strong>{email}</strong>. Click the link in your email to sign in.
+            </div>
+          )}
+
+          {referralCode && tab === "register" && (
+            <div className="mt-4 rounded-xl border border-[var(--status-positive)]/30 bg-[var(--status-positive-bg)]/60 p-3 text-xs text-[var(--status-positive)]">
+              Referral code <strong>{referralCode}</strong> applied — your referrer earns ₹100 once you receive your first verified payout.
             </div>
           )}
 

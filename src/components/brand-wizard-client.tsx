@@ -22,6 +22,7 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
   const [assetUrl, setAssetUrl] = useState<string | null>(null);
   const [assetName, setAssetName] = useState<string>("Brand Assets Pack");
   const [rewardModel, setRewardModel] = useState<"cpm" | "fixed" | "hybrid">("cpm");
+  const [visibility, setVisibility] = useState<"public" | "invite_only">("public");
   const [cpmInr, setCpmInr] = useState("150");
   const [fixedRewardInr, setFixedRewardInr] = useState("0");
   const [poolInr, setPoolInr] = useState("10000");
@@ -63,6 +64,7 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
           coverUrl,
           assetLinks: assetUrl ? [{ name: assetName, url: assetUrl }] : [],
           rewardModel,
+          visibility,
           cpmInr: Number(cpmInr || 0),
           fixedRewardInr: Number(fixedRewardInr || 0),
           poolInr: Number(poolInr),
@@ -314,63 +316,70 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Primary Niche
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-niche">Primary Niche</FieldLabel>
+              <Input
+                id="wiz-niche"
                 value={niche}
                 onChange={(e) => setNiche(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Required Tags (comma separated)
-              </label>
-              <input
+              <FieldLabel htmlFor="wiz-tags">Required Tags (comma separated)</FieldLabel>
+              <Input
+                id="wiz-tags"
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="wiz-visibility">Campaign Visibility</FieldLabel>
+              <Select
+                id="wiz-visibility"
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as typeof visibility)}
+              >
+                <option value="public">Public Marketplace</option>
+                <option value="invite_only">Invite-Only (Secret Link)</option>
+              </Select>
+            </div>
+            <div>
+              <FieldLabel htmlFor="wiz-dest">Attribution Target URL (optional)</FieldLabel>
+              <Input
+                id="wiz-dest"
+                type="url"
+                spellCheck={false}
+                value={destinationUrl}
+                onChange={(e) => setDestinationUrl(e.target.value)}
+                placeholder="https://yourbrand.com/offer"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+            <FieldLabel htmlFor="wiz-rules">
               Rules &amp; Deliverables (Shown upfront before creators join)
-            </label>
-            <textarea
+            </FieldLabel>
+            <Textarea
+              id="wiz-rules"
               rows={3}
               value={rulesMarkdown}
               onChange={(e) => setRulesMarkdown(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm"
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs">
             <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Attribution Target URL (optional)
-              </label>
-              <input
-                type="url"
-                value={destinationUrl}
-                onChange={(e) => setDestinationUrl(e.target.value)}
-                placeholder="https://yourbrand.com/offer"
-                className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm"
-              />
+              <p className="font-semibold text-[var(--text-primary)]">Require Pre-Publish Draft Approval</p>
+              <p className="text-[11px] text-[var(--text-secondary)]">Creators submit an unlisted draft link for review before publishing live</p>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs">
-              <div>
-                <p className="font-semibold text-[var(--text-primary)]">Require Pre-Publish Draft URL</p>
-                <p className="text-[11px] text-[var(--text-secondary)]">Creators attach an unlisted draft link before approval</p>
-              </div>
-              <Switch
-                checked={requireDraftApproval}
-                onCheckedChange={setRequireDraftApproval}
-                aria-label="Require Pre-Publish Draft URL"
-              />
-            </div>
+            <Switch
+              checked={requireDraftApproval}
+              onCheckedChange={setRequireDraftApproval}
+              aria-label="Require Pre-Publish Draft Approval"
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

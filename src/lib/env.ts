@@ -43,15 +43,28 @@ export function isRazorpayXPayoutConfigured(): boolean {
   return isRazorpayConfigured() && Boolean(process.env.RAZORPAYX_ACCOUNT_NUMBER?.trim());
 }
 
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+
+export function getRazorpayMode(): "live" | "test" | "unconfigured" {
+  const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? process.env.RAZORPAY_KEY_ID ?? "";
+  if (!isRazorpayConfigured()) return "unconfigured";
+  if (keyId.startsWith("rzp_live_")) return "live";
+  return "test";
+}
+
 export function getPublicEnvStatus() {
   return {
     supabase: isSupabaseConfigured(),
     supabaseAdmin: isSupabaseAdminConfigured(),
     razorpayTest: isRazorpayConfigured(),
+    razorpayMode: getRazorpayMode(),
     razorpayXPayouts: isRazorpayXPayoutConfigured(),
     razorpayWebhook: isRazorpayWebhookConfigured(),
     youtubeApi: Boolean(process.env.YOUTUBE_API_KEY),
     cronSecret: Boolean(process.env.CRON_SECRET),
+    emailConfigured: isEmailConfigured(),
     adminConfigured: Boolean(process.env.ADMIN_EMAILS?.trim()),
   };
 }

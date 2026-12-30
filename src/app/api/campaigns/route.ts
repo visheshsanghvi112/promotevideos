@@ -1,6 +1,8 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { listPublicCampaigns } from "@/lib/data-service";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { requireRole } from "@/lib/rbac";
 
 const CreateCampaignSchema = z.object({
@@ -11,6 +13,7 @@ const CreateCampaignSchema = z.object({
     .array(z.object({ name: z.string().min(1), url: z.string().url() }))
     .default([]),
   rewardModel: z.enum(["cpm", "fixed", "hybrid"]).default("cpm"),
+  visibility: z.enum(["public", "invite_only"]).default("public"),
   cpmInr: z.number().min(0).max(50000).default(150),
   fixedRewardInr: z.number().min(0).max(500000).default(0),
   poolInr: z.number().min(500).max(10000000),
@@ -35,6 +38,8 @@ export async function POST(req: Request) {
   const auth = await requireRole(["brand", "admin"], "Only Brand accounts can launch campaigns.");
   if (!auth.ok) return auth.response;
   const { user, admin } = auth;
+  const rl = checkRateLimit({ key: `campaign_create:${user.id}`, limit: 10, windowMs: 60_000 });
+  if (!rl.ok) return rl.response;
 
   const body = await req.json().catch(() => null);
   const parsed = CreateCampaignSchema.safeParse(body);
@@ -83,6 +88,10 @@ export async function POST(req: Request) {
     .replace(/^-|-$/g, "")
     .slice(0, 48);
   const slug = `${slugBase}-${Math.random().toString(36).slice(2, 7)}`;
+  const inviteCode =
+    input.visibility === "invite_only"
+      ? `INV-${crypto.randomBytes(4).toString("hex").toUpperCase()}`
+      : null;
 
   const { data: campaign, error: campErr } = await admin
     .from("campaigns")
@@ -94,7 +103,8 @@ export async function POST(req: Request) {
       cover_url: input.coverUrl ?? null,
       asset_links: input.assetLinks,
       status: "pending_funding",
-      visibility: "public",
+      visibility: input.visibility,
+      invite_code: inviteCode,
       reward_model: input.rewardModel,
       currency: "INR",
       cpm_minor: Math.round(input.cpmInr * 100),

@@ -17,6 +17,8 @@ export function AdminOpsClient({
   pendingBalances,
   proofQueue,
   fraudFlags,
+  verificationRequests = [],
+  supportTickets = [],
   auditLogs,
 }: {
   isAdminRole: boolean;
@@ -32,6 +34,7 @@ export function AdminOpsClient({
     rail: string;
     destination_masked: string;
     status: string;
+    provider_ref?: string | null;
     username: string;
   }[];
   pendingBalances: {
@@ -59,6 +62,25 @@ export function AdminOpsClient({
     status: string;
     created_at: string;
   }[];
+  verificationRequests?: {
+    id: string;
+    subject_type: string;
+    legal_name: string;
+    tax_id_masked: string;
+    document_url: string;
+    status: string;
+    username: string;
+  }[];
+  supportTickets?: {
+    id: string;
+    category: string;
+    subject: string;
+    message: string;
+    status: string;
+    admin_response: string | null;
+    username: string;
+    created_at: string;
+  }[];
   auditLogs: {
     id: string;
     action: string;
@@ -70,6 +92,8 @@ export function AdminOpsClient({
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [verifiedInputs, setVerifiedInputs] = useState<Record<string, string>>({});
+  const [utrInputs, setUtrInputs] = useState<Record<string, string>>({});
+  const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
 
   async function verifySubmissionViews(submissionId: string, fallbackViews: number) {
     const raw = verifiedInputs[submissionId];
@@ -155,6 +179,20 @@ export function AdminOpsClient({
             <Button variant="outline" size="sm" onClick={syncAll} disabled={busy === "sync_all"}>
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Run Global View Sync
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!isAdminRole || busy === "run_deletions"}
+              onClick={() =>
+                runAction(
+                  { action: "run_deletions" },
+                  "run_deletions",
+                  "Executed due 7-day soft-deletion anonymization sweep."
+                )
+              }
+            >
+              Run Due Deletions (7d+)
             </Button>
           </>
         }
@@ -345,19 +383,33 @@ export function AdminOpsClient({
                     {w.status.replace("_", " ")}
                   </Badge>
                   {w.status === "pending_approval" && (
-                    <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        value={utrInputs[w.id] ?? ""}
+                        onChange={(e) =>
+                          setUtrInputs((prev) => ({ ...prev, [w.id]: e.target.value }))
+                        }
+                        placeholder="UTR / Payout Ref"
+                        aria-label="UTR or Razorpay payout reference"
+                        className="h-9 w-40 text-xs"
+                      />
                       <Button
                         size="sm"
                         disabled={!isAdminRole || busy === w.id}
                         onClick={() =>
                           runAction(
-                            { action: "finalize_withdrawal", withdrawalId: w.id, outcome: "settled" },
+                            {
+                              action: "finalize_withdrawal",
+                              withdrawalId: w.id,
+                              outcome: "settled",
+                              providerRef: utrInputs[w.id]?.trim() || undefined,
+                            },
                             w.id,
                             "Withdrawal marked Settled."
                           )
                         }
                       >
-                        Settle Test Payout
+                        Mark Settled
                       </Button>
                       <Button
                         size="sm"
@@ -365,7 +417,12 @@ export function AdminOpsClient({
                         disabled={!isAdminRole || busy === w.id}
                         onClick={() =>
                           runAction(
-                            { action: "finalize_withdrawal", withdrawalId: w.id, outcome: "failed" },
+                            {
+                              action: "finalize_withdrawal",
+                              withdrawalId: w.id,
+                              outcome: "failed",
+                              failureReason: "Operator marked payout failed",
+                            },
                             w.id,
                             "Payout marked failed — funds reverted to Available."
                           )
@@ -373,7 +430,7 @@ export function AdminOpsClient({
                       >
                         Mark Failed &amp; Revert
                       </Button>
-                    </>
+                    </div>
                   )}
                 </div>
               </div>
@@ -450,6 +507,151 @@ export function AdminOpsClient({
                       </Button>
                     </>
                   )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* KYC / KYB Verification Queue */}
+      <Card className="p-6">
+        <h2 className="mb-4 text-base font-semibold">
+          KYC / KYB Verification Queue ({verificationRequests.length})
+        </h2>
+        {verificationRequests.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">No KYC/KYB verification requests yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {verificationRequests.map((v) => (
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">@{v.username}</span>
+                    <Badge tone="neutral">{v.subject_type === "creator_kyc" ? "Creator KYC" : "Brand KYB"}</Badge>
+                    <Badge
+                      tone={
+                        v.status === "approved"
+                          ? "positive"
+                          : v.status === "rejected"
+                          ? "danger"
+                          : "warning"
+                      }
+                    >
+                      {v.status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {v.legal_name} · Tax ID {v.tax_id_masked} ·{" "}
+                    <a
+                      href={v.document_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-medium text-[var(--accent)] hover:underline"
+                    >
+                      Inspect Document
+                    </a>
+                  </p>
+                </div>
+                {v.status === "pending" && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={!isAdminRole || busy === v.id}
+                      onClick={() =>
+                        runAction(
+                          { action: "review_verification", requestId: v.id, decision: "approved" },
+                          v.id,
+                          "Verification approved."
+                        )
+                      }
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={!isAdminRole || busy === v.id}
+                      onClick={() =>
+                        runAction(
+                          {
+                            action: "review_verification",
+                            requestId: v.id,
+                            decision: "rejected",
+                            notes: "Please upload a clearer government/business document.",
+                          },
+                          v.id,
+                          "Verification rejected."
+                        )
+                      }
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Support & Dispute Tickets */}
+      <Card className="p-6">
+        <h2 className="mb-4 text-base font-semibold">
+          Support &amp; Dispute Tickets ({supportTickets.length})
+        </h2>
+        {supportTickets.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">No open support tickets.</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {supportTickets.map((t) => (
+              <div key={t.id} className="space-y-2 py-4 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="font-semibold">{t.subject}</span>
+                    <span className="ml-2 text-xs text-[var(--text-secondary)]">
+                      @{t.username} · {t.category.toUpperCase()}
+                    </span>
+                  </div>
+                  <Badge
+                    tone={
+                      t.status === "resolved" || t.status === "closed"
+                        ? "positive"
+                        : "warning"
+                    }
+                  >
+                    {t.status.replace("_", " ")}
+                  </Badge>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">{t.message}</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={ticketReplies[t.id] ?? t.admin_response ?? ""}
+                    onChange={(e) =>
+                      setTicketReplies((prev) => ({ ...prev, [t.id]: e.target.value }))
+                    }
+                    placeholder="Write support response..."
+                    className="h-9 flex-1 text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={!isAdminRole || busy === t.id || !(ticketReplies[t.id] ?? "").trim()}
+                    onClick={() =>
+                      runAction(
+                        {
+                          action: "reply_ticket",
+                          ticketId: t.id,
+                          status: "resolved",
+                          response: (ticketReplies[t.id] ?? "").trim(),
+                        },
+                        t.id,
+                        "Ticket reply sent & marked resolved."
+                      )
+                    }
+                  >
+                    Reply &amp; Resolve
+                  </Button>
                 </div>
               </div>
             ))}

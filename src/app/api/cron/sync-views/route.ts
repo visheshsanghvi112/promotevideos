@@ -43,13 +43,21 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string }
     );
   }
 
-  // Always auto-release matured T+7 pending balances when global sync or cron runs
+  // Always auto-release matured T+7 pending balances & execute due 7-day account deletions on global sync/cron
   let holdReleaseResult: Record<string, unknown> | null = null;
+  let deletionResult: Record<string, unknown> | null = null;
   if (!submissionIdFilter && (cronValid || callerIsAdmin || callerUserId)) {
     const { data: releaseData } = await admin.rpc("release_matured_pending_balances", {
       p_hold_days: 7,
     });
     holdReleaseResult = (releaseData as Record<string, unknown> | null) ?? null;
+
+    if (cronValid || callerIsAdmin) {
+      const { data: delData } = await admin.rpc("execute_due_account_deletions", {
+        p_grace_days: 7,
+      });
+      deletionResult = (delData as Record<string, unknown> | null) ?? null;
+    }
   }
 
   let query = admin
@@ -69,6 +77,7 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string }
       ok: true,
       synced: 0,
       holdRelease: holdReleaseResult,
+      deletions: deletionResult,
       message: "No approved/tracking submissions to sync.",
     });
   }
@@ -150,6 +159,7 @@ async function handleSync(req: Request, bodyOverride?: { submissionId?: string }
     ok: true,
     synced: results.length,
     holdRelease: holdReleaseResult,
+    deletions: deletionResult,
     results,
   });
 }

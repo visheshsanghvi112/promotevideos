@@ -17,6 +17,7 @@ import { FieldLabel, Input, Select } from "./ui/form";
 export function CampaignDetailClient({
   campaign,
   viewerRole,
+  inviteCode = null,
   isLoggedIn,
   isPreviewMode,
   hasJoined,
@@ -28,6 +29,7 @@ export function CampaignDetailClient({
 }: {
   campaign: CampaignDTO;
   viewerRole: "creator" | "brand" | "admin" | null;
+  inviteCode?: string | null;
   isLoggedIn: boolean;
   isPreviewMode: boolean;
   hasJoined: boolean;
@@ -148,7 +150,11 @@ export function CampaignDetailClient({
     }
     setJoining(true);
     try {
-      const res = await fetch(`/api/campaigns/${campaign.id}/join`, { method: "POST" });
+      const res = await fetch(`/api/campaigns/${campaign.id}/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(inviteCode ? { inviteCode } : {}),
+      });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error ?? "Unable to join campaign");

@@ -50,6 +50,7 @@ export default async function AdminPage() {
     rail: string;
     destination_masked: string;
     status: string;
+    provider_ref: string | null;
     username: string;
   }[] = [];
   let pendingBalances: { userId: string; username: string; balanceMinor: number }[] = [];
@@ -80,36 +81,73 @@ export default async function AdminPage() {
     username: string;
     campaignTitle: string;
   }[] = [];
+  let verificationRequests: {
+    id: string;
+    subject_type: string;
+    legal_name: string;
+    tax_id_masked: string;
+    document_url: string;
+    status: string;
+    username: string;
+  }[] = [];
+  let supportTickets: {
+    id: string;
+    category: string;
+    subject: string;
+    message: string;
+    status: string;
+    admin_response: string | null;
+    username: string;
+    created_at: string;
+  }[] = [];
 
   if (admin) {
-    const [{ data: entries }, { data: wds }, { data: pends }, { data: flags }, { data: logs }, { data: subs }] =
-      await Promise.all([
-        admin.from("ledger_entries").select("direction, amount_minor"),
-        admin
-          .from("withdrawal_requests")
-          .select("id, amount_minor, rail, destination_masked, status, profiles(username)")
-          .order("created_at", { ascending: false })
-          .limit(30),
-        admin
-          .from("wallet_accounts")
-          .select("owner_id, balance_minor, profiles:owner_id(username)")
-          .eq("owner_type", "user")
-          .eq("bucket", "pending")
-          .gt("balance_minor", 0),
-        admin.from("fraud_flags").select("*").order("created_at", { ascending: false }).limit(20),
-        admin
-          .from("audit_logs")
-          .select("id, action, entity_type, entity_id, created_at")
-          .order("created_at", { ascending: false })
-          .limit(20),
-        admin
-          .from("content_submissions")
-          .select("id, platform, post_url, status, current_views, reported_views, proof_screenshot_url, profiles(username), campaigns(title)")
-          .neq("platform", "youtube")
-          .in("status", ["pending_review", "approved", "tracking"])
-          .order("updated_at", { ascending: false })
-          .limit(25),
-      ]);
+    const [
+      { data: entries },
+      { data: wds },
+      { data: pends },
+      { data: flags },
+      { data: logs },
+      { data: subs },
+      { data: verReqs },
+      { data: tickets },
+    ] = await Promise.all([
+      admin.from("ledger_entries").select("direction, amount_minor"),
+      admin
+        .from("withdrawal_requests")
+        .select("id, amount_minor, rail, destination_masked, status, provider_ref, profiles!withdrawal_requests_user_id_fkey(username)")
+        .order("created_at", { ascending: false })
+        .limit(30),
+      admin
+        .from("wallet_accounts")
+        .select("owner_id, balance_minor, profiles:owner_id(username)")
+        .eq("owner_type", "user")
+        .eq("bucket", "pending")
+        .gt("balance_minor", 0),
+      admin.from("fraud_flags").select("*").order("created_at", { ascending: false }).limit(20),
+      admin
+        .from("audit_logs")
+        .select("id, action, entity_type, entity_id, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      admin
+        .from("content_submissions")
+        .select("id, platform, post_url, status, current_views, reported_views, proof_screenshot_url, profiles(username), campaigns(title)")
+        .neq("platform", "youtube")
+        .in("status", ["pending_review", "approved", "tracking"])
+        .order("updated_at", { ascending: false })
+        .limit(25),
+      admin
+        .from("verification_requests")
+        .select("id, subject_type, legal_name, tax_id_masked, document_url, status, profiles!verification_requests_user_id_fkey(username)")
+        .order("created_at", { ascending: false })
+        .limit(25),
+      admin
+        .from("support_tickets")
+        .select("id, category, subject, message, status, admin_response, created_at, profiles!support_tickets_user_id_fkey(username)")
+        .order("created_at", { ascending: false })
+        .limit(25),
+    ]);
 
     let debits = 0;
     let credits = 0;
@@ -132,6 +170,7 @@ export default async function AdminPage() {
         rail: w.rail,
         destination_masked: w.destination_masked,
         status: w.status,
+        provider_ref: w.provider_ref ?? null,
         username: prof?.username ?? "creator",
       };
     });
@@ -162,6 +201,33 @@ export default async function AdminPage() {
         campaignTitle: camp?.title ?? "Campaign",
       };
     });
+
+    verificationRequests = (verReqs ?? []).map((v) => {
+      const prof = Array.isArray(v.profiles) ? v.profiles[0] : v.profiles;
+      return {
+        id: v.id,
+        subject_type: v.subject_type,
+        legal_name: v.legal_name,
+        tax_id_masked: v.tax_id_masked,
+        document_url: v.document_url,
+        status: v.status,
+        username: prof?.username ?? "user",
+      };
+    });
+
+    supportTickets = (tickets ?? []).map((t) => {
+      const prof = Array.isArray(t.profiles) ? t.profiles[0] : t.profiles;
+      return {
+        id: t.id,
+        category: t.category,
+        subject: t.subject,
+        message: t.message,
+        status: t.status,
+        admin_response: t.admin_response ?? null,
+        username: prof?.username ?? "user",
+        created_at: t.created_at,
+      };
+    });
   }
 
   return (
@@ -173,6 +239,8 @@ export default async function AdminPage() {
         pendingBalances={pendingBalances}
         proofQueue={proofQueue}
         fraudFlags={fraudFlags}
+        verificationRequests={verificationRequests}
+        supportTickets={supportTickets}
         auditLogs={auditLogs}
       />
     </AppShell>

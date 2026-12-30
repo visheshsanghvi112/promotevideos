@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Building2, CheckCircle2, Copy, KeyRound, Link2, ShieldCheck, Trash2 } from "lucide-react";
+import { Building2, CheckCircle2, Copy, Gift, KeyRound, Link2, ShieldCheck, Trash2 } from "lucide-react";
 import type { ViewerSession } from "@/lib/data-service";
-import { formatCompactNumber } from "@/lib/format";
+import { formatCompactNumber, formatMoney } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { FileUploadField } from "./file-upload";
 import { Button } from "./ui/button";
@@ -18,6 +18,8 @@ export function SettingsClient({
   user,
   socialAccounts,
   brandOrg,
+  referralSummary = { referredCount: 0, pendingBonusMinor: 0, creditedBonusMinor: 0 },
+  latestVerificationStatus = null,
 }: {
   user: NonNullable<ViewerSession["user"]>;
   socialAccounts: {
@@ -34,7 +36,14 @@ export function SettingsClient({
     website_url: string | null;
     gstin: string | null;
     billing_address: string | null;
+    kyb_status?: string;
   } | null;
+  referralSummary?: {
+    referredCount: number;
+    pendingBonusMinor: number;
+    creditedBonusMinor: number;
+  };
+  latestVerificationStatus?: string | null;
 }) {
   const router = useRouter();
   const isBrand = user.role === "brand";
@@ -66,13 +75,53 @@ export function SettingsClient({
   const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [unlinkingId, setUnlinkingId] = useState<string | null>(null);
 
-  // Security state
+  // Security & Verification state
   const [newPassword, setNewPassword] = useState("");
   const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [legalName, setLegalName] = useState(isBrand ? brandOrg?.name ?? "" : user.displayName);
+  const [taxId, setTaxId] = useState(isBrand ? brandOrg?.gstin ?? "" : "");
+  const [verifyDocUrl, setVerifyDocUrl] = useState<string | null>(null);
+  const [submittingVerify, setSubmittingVerify] = useState(false);
   const [deletionScheduledAt, setDeletionScheduledAt] = useState<string | null>(
     user.deletionRequestedAt
   );
   const [togglingDelete, setTogglingDelete] = useState(false);
+
+  const verificationStatus = isBrand ? brandOrg?.kyb_status ?? "unverified" : user.kycStatus;
+
+  async function handleSubmitVerification(e: React.FormEvent) {
+    e.preventDefault();
+    if (!verifyDocUrl) {
+      toast.error("Upload an identity or business verification document first.");
+      return;
+    }
+    setSubmittingVerify(true);
+    try {
+      const res = await fetch("/api/verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subjectType: isBrand ? "brand_kyb" : "creator_kyc",
+          legalName,
+          taxId,
+          documentUrl: verifyDocUrl,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Verification submission failed");
+        return;
+      }
+      toast.success("Verification documents submitted for review.");
+      setTaxId("");
+      setVerifyDocUrl(null);
+      router.refresh();
+    } catch {
+      toast.error("Verification submission failed");
+    } finally {
+      setSubmittingVerify(false);
+    }
+  }
 
   async function handleSaveOrg(e: React.FormEvent) {
     e.preventDefault();
@@ -620,6 +669,143 @@ export function SettingsClient({
           </div>
         </form>
       </Card>
+
+      {/* KYC / KYB Verification */}
+      <Card className="space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">
+              {isBrand ? "Business KYB Verification" : "Creator KYC Verification"}
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              {isBrand
+                ? "Verify your business entity to unlock higher campaign escrow tiers and verified Brand badge."
+                : "Submit PAN + ID document for compliance, TDS readiness, and +250 XP Verified Creator badge."}
+            </p>
+          </div>
+          <Badge
+            tone={
+              verificationStatus === "verified"
+                ? "positive"
+                : verificationStatus === "pending"
+                ? "warning"
+                : "neutral"
+            }
+          >
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {verificationStatus}
+          </Badge>
+        </div>
+
+        {verificationStatus === "verified" ? (
+          <p className="text-xs font-medium text-[var(--status-positive)]">
+            Your account is verified. Tax ID details are stored strictly in masked form.
+          </p>
+        ) : (
+          <form onSubmit={handleSubmitVerification} className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="kyc-legal">
+                {isBrand ? "Legal Business Name" : "Full Legal Name (per PAN/ID)"}
+              </FieldLabel>
+              <Input
+                id="kyc-legal"
+                required
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
+                placeholder={isBrand ? "Acme Labs Pvt Ltd" : "Your legal name"}
+              />
+            </div>
+            <div>
+              <FieldLabel htmlFor="kyc-tax">
+                {isBrand ? "GSTIN / CIN Number" : "PAN / Tax ID"}
+              </FieldLabel>
+              <Input
+                id="kyc-tax"
+                required
+                spellCheck={false}
+                value={taxId}
+                onChange={(e) => setTaxId(e.target.value.toUpperCase())}
+                placeholder={isBrand ? "27ABCDE1234F1Z5" : "ABCDE1234F"}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <FileUploadField
+                label={isBrand ? "GST / Incorporation Certificate" : "Government ID / PAN Copy"}
+                hint="PNG / JPG / WebP / PDF up to 10 MB"
+                folder="proofs"
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                valueUrl={verifyDocUrl}
+                valueName="Verification document"
+                onUploaded={(url) => setVerifyDocUrl(url)}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                {latestVerificationStatus === "rejected"
+                  ? "Previous submission needs a clearer document — re-upload above."
+                  : "Stored masked (last 4 characters only) after submission."}
+              </span>
+              <Button type="submit" disabled={submittingVerify} className="w-full sm:w-auto">
+                {submittingVerify ? "Submitting…" : "Submit for Review"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Card>
+
+      {/* Creator Referral Program */}
+      {!isBrand && user.referralCode && (
+        <Card className="space-y-4 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">Creator Referral Program</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Earn ₹100 bonus for every creator who joins via your link and completes their first verified payout.
+              </p>
+            </div>
+            <Gift className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <code className="flex-1 truncate rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-xs">
+              {`/auth?tab=register&ref=${user.referralCode}`}
+            </code>
+            <Button
+              type="button"
+              variant="outline"
+              size="md"
+              onClick={() => {
+                navigator.clipboard.writeText(
+                  `${window.location.origin}/auth?tab=register&ref=${user.referralCode}`
+                );
+                toast.success("Referral invite link copied!");
+              }}
+            >
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+              Copy Link
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs tabular-nums">
+            <div>
+              <span className="text-[var(--text-secondary)]">Referred Creators</span>
+              <p className="mt-0.5 text-base font-semibold">{referralSummary.referredCount}</p>
+            </div>
+            <div>
+              <span className="text-[var(--text-secondary)]">Pending Bonus</span>
+              <p className="mt-0.5 text-base font-semibold text-[var(--status-warning)]">
+                {formatMoney(referralSummary.pendingBonusMinor, "INR")}
+              </p>
+            </div>
+            <div>
+              <span className="text-[var(--text-secondary)]">Credited Bonus</span>
+              <p className="mt-0.5 text-base font-semibold text-[var(--status-positive)]">
+                {formatMoney(referralSummary.creditedBonusMinor, "INR")}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Security & Account Lifecycle */}
       <Card className="space-y-6 p-5 sm:p-6">
