@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 export default function GlobalError({
   error,
   retry,
@@ -11,6 +13,20 @@ export default function GlobalError({
     error instanceof Error && "digest" in error
       ? String((error as Error & { digest?: string }).digest ?? "")
       : "";
+
+  useEffect(() => {
+    const msg = error instanceof Error ? error.message : String(error ?? "Critical layout error");
+    fetch("/api/logs/error", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        severity: "critical",
+        route: typeof window !== "undefined" ? window.location.pathname : "global-error",
+        message: msg.slice(0, 800),
+        digest: digest || undefined,
+      }),
+    }).catch(() => {});
+  }, [error, digest]);
 
   return (
     <html lang="en">

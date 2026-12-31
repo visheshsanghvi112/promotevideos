@@ -7,6 +7,7 @@ import type { CampaignDTO } from "@/lib/types";
 import { CampaignCard } from "./campaign-card";
 import { Card } from "./ui/card";
 import { cn } from "./ui/button";
+import { Select } from "./ui/form";
 
 export function CampaignsExplorer({
   initialCampaigns,
@@ -107,7 +108,7 @@ export function CampaignsExplorer({
             Every campaign displays its remaining pool, minimum view floor, follower requirement, and creator cap upfront.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
+        <div className="flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
           {(
             [
               { id: "all", label: "All Campaigns" },
@@ -121,7 +122,7 @@ export function CampaignsExplorer({
               type="button"
               onClick={() => startTransition(() => setSegment(seg.id))}
               className={cn(
-                "relative rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+                "relative shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
                 segment === seg.id
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -142,8 +143,8 @@ export function CampaignsExplorer({
       </div>
 
       <Card className="p-4">
-        <div className="grid gap-3 md:grid-cols-12">
-          <div className="relative md:col-span-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="relative sm:col-span-2 lg:col-span-4">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--text-secondary)]" aria-hidden="true" />
             <input
               id="campaign-search"
@@ -156,64 +157,68 @@ export function CampaignsExplorer({
             />
           </div>
 
-          <select
-            id="campaign-platform"
-            name="platform"
-            aria-label="Filter by platform"
-            value={platform}
-            onChange={(e) => setPlatform(e.target.value)}
-            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
-          >
-            <option value="all">All Platforms</option>
-            <option value="youtube">YouTube Shorts</option>
-            <option value="instagram">Instagram Reels</option>
-            <option value="tiktok">TikTok</option>
-            <option value="linkedin">LinkedIn B2B</option>
-          </select>
+          <div className="lg:col-span-2">
+            <Select
+              id="campaign-platform"
+              name="platform"
+              aria-label="Filter by platform"
+              value={platform}
+              onChange={(e) => setPlatform(e.target.value)}
+            >
+              <option value="all">All Platforms</option>
+              <option value="youtube">YouTube Shorts</option>
+              <option value="instagram">Instagram Reels</option>
+              <option value="tiktok">TikTok</option>
+              <option value="linkedin">LinkedIn B2B</option>
+            </Select>
+          </div>
 
-          <select
-            id="campaign-reward"
-            name="rewardModel"
-            aria-label="Filter by payout model"
-            value={rewardModel}
-            onChange={(e) => setRewardModel(e.target.value as typeof rewardModel)}
-            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
-          >
-            <option value="all">All Models</option>
-            <option value="cpm">CPM Only</option>
-            <option value="fixed">Fixed Bounty</option>
-            <option value="hybrid">Hybrid</option>
-          </select>
+          <div className="lg:col-span-2">
+            <Select
+              id="campaign-reward"
+              name="rewardModel"
+              aria-label="Filter by payout model"
+              value={rewardModel}
+              onChange={(e) => setRewardModel(e.target.value as typeof rewardModel)}
+            >
+              <option value="all">All Models</option>
+              <option value="cpm">CPM Only</option>
+              <option value="fixed">Fixed Bounty</option>
+              <option value="hybrid">Hybrid</option>
+            </Select>
+          </div>
 
-          <select
-            id="campaign-niche"
-            name="niche"
-            aria-label="Filter by niche"
-            value={niche}
-            onChange={(e) => setNiche(e.target.value)}
-            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
-          >
-            <option value="all">All Niches</option>
-            {allNiches.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+          <div className="lg:col-span-2">
+            <Select
+              id="campaign-niche"
+              name="niche"
+              aria-label="Filter by niche"
+              value={niche}
+              onChange={(e) => setNiche(e.target.value)}
+            >
+              <option value="all">All Niches</option>
+              {allNiches.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </div>
 
-          <select
-            id="campaign-sort"
-            name="sortBy"
-            aria-label="Sort campaigns"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="h-10 w-full min-w-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm outline-none md:col-span-2"
-          >
-            <option value="newest">Newest</option>
-            <option value="cpm">Highest CPM</option>
-            <option value="remaining">Most Remaining</option>
-            <option value="pool">Highest Budget</option>
-          </select>
+          <div className="lg:col-span-2">
+            <Select
+              id="campaign-sort"
+              name="sortBy"
+              aria-label="Sort campaigns"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            >
+              <option value="newest">Newest</option>
+              <option value="cpm">Highest CPM</option>
+              <option value="remaining">Most Remaining</option>
+              <option value="pool">Highest Budget</option>
+            </Select>
+          </div>
         </div>
       </Card>
 
@@ -238,7 +243,7 @@ export function CampaignsExplorer({
                   onClick={() => toggleBookmark(c.id)}
                   aria-label={isSaved ? "Remove bookmark" : "Bookmark campaign"}
                   className={cn(
-                    "absolute right-6 top-6 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm transition-colors cursor-pointer",
+                    "absolute right-8 top-8 z-10 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm transition-colors cursor-pointer",
                     isSaved
                       ? "text-[var(--accent)] border-[var(--accent)]/40"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

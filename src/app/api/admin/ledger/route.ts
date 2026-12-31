@@ -69,6 +69,8 @@ export async function GET() {
     { data: logs },
     { data: verifications },
     { data: tickets },
+    { data: authEvents },
+    { data: errorLogs },
   ] = await Promise.all([
     admin.from("ledger_entries").select("direction, amount_minor"),
     admin
@@ -94,6 +96,16 @@ export async function GET() {
       .select("*, profiles!support_tickets_user_id_fkey(username)")
       .order("created_at", { ascending: false })
       .limit(30),
+    admin
+      .from("auth_events")
+      .select("id, event_type, email_masked, provider, ip_address, country_code, user_agent, error_message, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    admin
+      .from("system_error_logs")
+      .select("id, severity, source, route, message, digest, created_at")
+      .order("created_at", { ascending: false })
+      .limit(30),
   ]);
 
   let totalDebitsMinor = 0;
@@ -116,6 +128,8 @@ export async function GET() {
     auditLogs: logs ?? [],
     verificationRequests: verifications ?? [],
     supportTickets: tickets ?? [],
+    authEvents: authEvents ?? [],
+    systemErrorLogs: errorLogs ?? [],
   });
 }
 

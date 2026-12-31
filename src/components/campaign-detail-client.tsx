@@ -264,7 +264,9 @@ export function CampaignDetailClient({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="positive">{campaign.status.replace("_", " ")}</Badge>
+                <Badge tone="positive" className="capitalize">
+                  {campaign.status.replace("_", " ")}
+                </Badge>
                 {campaign.niches.map((n) => (
                   <Badge key={n} tone="neutral">
                     {n}

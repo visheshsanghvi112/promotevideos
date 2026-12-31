@@ -277,31 +277,31 @@ export function WalletClient({
                   : "Standard Checkout mode active — requests lock safely in clearing until RazorpayX account disbursal or operator settlement."}
               </p>
             </div>
-            <div className="inline-flex self-start rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
+            <div className="inline-flex shrink-0 self-start rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
               <button
                 type="button"
                 onClick={() => setRail("razorpay_upi")}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors",
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition-colors",
                   rail === "razorpay_upi"
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
-                <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+                <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 UPI ID
               </button>
               <button
                 type="button"
                 onClick={() => setRail("razorpay_imps")}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium transition-colors",
+                  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 font-medium transition-colors",
                   rail === "razorpay_imps"
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 )}
               >
-                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Bank IMPS
               </button>
             </div>
@@ -506,7 +506,7 @@ export function WalletClient({
               Immutable accruals, T+7 hold releases, withdrawal locks, and Razorpay settlements.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
+          <div className="flex max-w-full flex-nowrap gap-1 overflow-x-auto rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
             {(
               [
                 { id: "all", label: "All" },
@@ -521,7 +521,7 @@ export function WalletClient({
                 type="button"
                 onClick={() => setLedgerFilter(f.id)}
                 className={cn(
-                  "cursor-pointer rounded-lg px-2.5 py-1 font-medium transition-colors",
+                  "shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 font-medium transition-colors",
                   ledgerFilter === f.id
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                     : "text-[var(--text-secondary)]"

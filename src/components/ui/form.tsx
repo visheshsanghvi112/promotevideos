@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "./button";
 
 export function FieldLabel({
@@ -59,16 +60,22 @@ export const Select = React.forwardRef<
   React.SelectHTMLAttributes<HTMLSelectElement>
 >(({ className, children, ...props }, ref) => {
   return (
-    <select
-      ref={ref}
-      className={cn(
-        "h-10 w-full min-w-0 cursor-pointer rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)] transition-[border-color,box-shadow] focus-visible:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-accent)] disabled:cursor-not-allowed disabled:opacity-50",
-        className
-      )}
-      {...props}
-    >
-      {children}
-    </select>
+    <div className="relative min-w-0">
+      <select
+        ref={ref}
+        className={cn(
+          "h-10 w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-3 pr-9 text-sm text-[var(--text-primary)] transition-[border-color,box-shadow] focus-visible:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-accent)] disabled:cursor-not-allowed disabled:opacity-50",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+        aria-hidden="true"
+      />
+    </div>
   );
 });
 Select.displayName = "Select";

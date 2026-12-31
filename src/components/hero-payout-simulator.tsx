@@ -62,15 +62,15 @@ export function HeroPayoutSimulator() {
       <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
         <div className="flex items-baseline justify-between gap-2">
           <div>
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-              Creator Payout (0% creator fee)
+            <span className="whitespace-nowrap text-[11px] font-medium text-[var(--text-secondary)]">
+              Creator Payout (0% fee)
             </span>
             <p className="font-display mt-0.5 text-3xl font-bold tracking-tight tabular-nums text-[var(--status-positive)]">
               {formatMoney(grossMinor, "INR")}
             </p>
           </div>
           <div className="text-right">
-            <span className="text-[11px] text-[var(--text-secondary)]">Brand Escrow (+10%)</span>
+            <span className="whitespace-nowrap text-[11px] text-[var(--text-secondary)]">Escrow (+10%)</span>
             <p className="font-display text-sm font-semibold tabular-nums text-[var(--text-primary)]">
               {formatMoney(brandEscrowMinor, "INR")}
             </p>
@@ -149,15 +149,15 @@ export function HeroPayoutSimulator() {
             = {formatMoney(grossMinor, "INR")}
           </span>
         </div>
-        <div className="flex items-center justify-between pt-0.5">
-          <span>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <span className="whitespace-nowrap">
             {platform === "youtube"
-              ? "Auto-synced via YouTube Data API v3"
-              : "Verified via Insights Proof Upload"}
+              ? "YouTube Data API v3 sync"
+              : "Insights Proof upload"}
           </span>
-          <span className="inline-flex items-center gap-1 font-medium text-[var(--status-positive)]">
-            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Direct via Razorpay
+          <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-[var(--status-positive)]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Razorpay Payouts
           </span>
         </div>
       </div>

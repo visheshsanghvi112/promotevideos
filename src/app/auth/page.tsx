@@ -35,6 +35,26 @@ function AuthFormInner() {
 
   const configured = isSupabaseConfigured();
 
+  function trackAuthEvent(payload: {
+    eventType:
+      | "login_success"
+      | "login_failed"
+      | "signup_success"
+      | "signup_failed"
+      | "magic_link_sent"
+      | "oauth_started";
+    provider: string;
+    email?: string;
+    errorMessage?: string;
+  }) {
+    fetch("/api/logs/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!configured) {
@@ -52,7 +72,11 @@ function AuthFormInner() {
             emailRedirectTo: `${window.location.origin}/auth/callback`,
           },
         });
-        if (error) throw error;
+        if (error) {
+          trackAuthEvent({ eventType: "login_failed", provider: "magic_link", email: email.trim(), errorMessage: error.message });
+          throw error;
+        }
+        trackAuthEvent({ eventType: "magic_link_sent", provider: "magic_link", email: email.trim() });
         setMagicSent(true);
         toast.success("Magic link sent — check your inbox.");
       } else if (tab === "login") {
@@ -60,7 +84,11 @@ function AuthFormInner() {
           email: email.trim(),
           password,
         });
-        if (error) throw error;
+        if (error) {
+          trackAuthEvent({ eventType: "login_failed", provider: "email", email: email.trim(), errorMessage: error.message });
+          throw error;
+        }
+        trackAuthEvent({ eventType: "login_success", provider: "email", email: email.trim() });
         toast.success("Signed in");
         router.push("/");
         router.refresh();
@@ -76,7 +104,11 @@ function AuthFormInner() {
             },
           },
         });
-        if (error) throw error;
+        if (error) {
+          trackAuthEvent({ eventType: "signup_failed", provider: "email", email: email.trim(), errorMessage: error.message });
+          throw error;
+        }
+        trackAuthEvent({ eventType: "signup_success", provider: "email", email: email.trim() });
         if (data.session) {
           toast.success("Account created");
           router.push(role === "brand" ? "/brand" : "/");
@@ -122,6 +154,7 @@ function AuthFormInner() {
       }
     }
 
+    trackAuthEvent({ eventType: "oauth_started", provider: "google" });
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -353,92 +386,92 @@ function AuthFormInner() {
               />
             </div>
 
-          {tab !== "magic" && (
-            <div>
-              <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={tab === "register" ? "new-password" : "current-password"}
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-3 pr-10 text-sm focus:border-[var(--accent)]"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2.5 top-2.5 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-                </button>
+            {tab !== "magic" && (
+              <div>
+                <label htmlFor="auth-password" className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={tab === "register" ? "new-password" : "current-password"}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-3 pr-10 text-sm focus:border-[var(--accent)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-2.5 top-2.5 cursor-pointer text-[var(--text-secondary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <Button type="submit" size="lg" className="w-full" disabled={loading}>
-            {loading
-              ? "Please wait…"
-              : tab === "login"
-              ? "Sign in"
-              : tab === "magic"
-              ? "Send magic link"
-              : "Create account"}
+            <Button type="submit" size="lg" className="w-full" disabled={loading}>
+              {loading
+                ? "Please wait…"
+                : tab === "login"
+                  ? "Sign in"
+                  : tab === "magic"
+                    ? "Send magic link"
+                    : "Create account"}
+            </Button>
+          </form>
+
+          <div className="my-4 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+            <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+            <span>or</span>
+            <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="lg"
+            className="w-full"
+            onClick={handleGoogle}
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.14 7.21 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.03 14.02A7.22 7.22 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.18 15.3 0 12 0 7.21 0 3.04 2.86 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z"
+              />
+            </svg>
+            Continue with Google
           </Button>
-        </form>
 
-        <div className="my-4 flex items-center gap-3 text-xs text-[var(--text-secondary)]">
-          <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-          <span>or</span>
-          <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="lg"
-          className="w-full"
-          onClick={handleGoogle}
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.14 7.21 24 12 24Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.03 14.02A7.22 7.22 0 0 1 4.65 12c0-.7.13-1.38.38-2.02V6.84H1.03A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.03 5.16l4-3.14Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.18 15.3 0 12 0 7.21 0 3.04 2.86 1.03 6.84l4 3.14c.98-2.94 3.73-5.23 6.97-5.23Z"
-            />
-          </svg>
-          Continue with Google
-        </Button>
-
-        <p className="mt-5 text-center text-[11px] text-[var(--text-secondary)]">
-          By continuing you agree to our{" "}
-          <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
-            Terms
-          </Link>{" "}
-          and{" "}
-          <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
-            Privacy Policy
-          </Link>
-          .
-        </p>
+          <p className="mt-5 text-center text-[11px] text-[var(--text-secondary)]">
+            By continuing you agree to our{" "}
+            <Link href="/terms" className="underline hover:text-[var(--text-primary)]">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="underline hover:text-[var(--text-primary)]">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </Card>
       </div>
     </div>

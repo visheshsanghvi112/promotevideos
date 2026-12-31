@@ -19,6 +19,8 @@ export function AdminOpsClient({
   fraudFlags,
   verificationRequests = [],
   supportTickets = [],
+  authEvents = [],
+  systemErrorLogs = [],
   auditLogs,
 }: {
   isAdminRole: boolean;
@@ -81,6 +83,25 @@ export function AdminOpsClient({
     username: string;
     created_at: string;
   }[];
+  authEvents?: {
+    id: string;
+    event_type: string;
+    email_masked: string | null;
+    provider: string | null;
+    ip_address: string | null;
+    country_code: string | null;
+    error_message: string | null;
+    created_at: string;
+  }[];
+  systemErrorLogs?: {
+    id: string;
+    severity: string;
+    source: string;
+    route: string | null;
+    message: string;
+    digest: string | null;
+    created_at: string;
+  }[];
   auditLogs: {
     id: string;
     action: string;
@@ -94,6 +115,14 @@ export function AdminOpsClient({
   const [verifiedInputs, setVerifiedInputs] = useState<Record<string, string>>({});
   const [utrInputs, setUtrInputs] = useState<Record<string, string>>({});
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
+  const [authFilter, setAuthFilter] = useState<"all" | "failed" | "oauth" | "security">("all");
+
+  const filteredAuthEvents = authEvents.filter((ev) => {
+    if (authFilter === "all") return true;
+    if (authFilter === "failed") return ev.event_type.includes("failed") || ev.event_type === "role_denied";
+    if (authFilter === "oauth") return ev.provider === "google" || ev.event_type.includes("oauth");
+    return ev.event_type === "role_denied" || ev.event_type === "password_updated";
+  });
 
   async function verifySubmissionViews(submissionId: string, fallbackViews: number) {
     const raw = verifiedInputs[submissionId];
@@ -653,6 +682,120 @@ export function AdminOpsClient({
                     Reply &amp; Resolve
                   </Button>
                 </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Login, Auth & Security Event Logs */}
+      <Card className="p-5 sm:p-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-semibold">
+              Login &amp; Security Event Logs ({filteredAuthEvents.length})
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Captures logins, failures, Google OAuth callbacks, magic links, logouts, password changes, and 403 RBAC denials.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-1 rounded-xl bg-[var(--bg-subtle)] p-1 text-xs">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "failed", label: "Failed / Denied" },
+                { id: "oauth", label: "OAuth" },
+                { id: "security", label: "Security" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setAuthFilter(f.id)}
+                className={`cursor-pointer rounded-lg px-2.5 py-1 font-medium transition-colors ${
+                  authFilter === f.id
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    : "text-[var(--text-secondary)]"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {filteredAuthEvents.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">No matching auth events recorded yet.</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)] text-xs">
+            {filteredAuthEvents.map((ev) => (
+              <div key={ev.id} className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      tone={
+                        ev.event_type.includes("failed") || ev.event_type === "role_denied"
+                          ? "danger"
+                          : ev.event_type.includes("success") || ev.event_type === "onboarding_completed"
+                          ? "positive"
+                          : "neutral"
+                      }
+                    >
+                      {ev.event_type.replaceAll("_", " ")}
+                    </Badge>
+                    <span className="font-medium">{ev.email_masked ?? "anonymous"}</span>
+                    {ev.provider && (
+                      <span className="uppercase text-[10px] text-[var(--text-secondary)]">
+                        {ev.provider}
+                      </span>
+                    )}
+                  </div>
+                  {ev.error_message && (
+                    <p className="text-[11px] text-[var(--status-danger)]">{ev.error_message}</p>
+                  )}
+                </div>
+                <div className="shrink-0 text-[11px] text-[var(--text-secondary)] sm:text-right">
+                  <span>{ev.ip_address ?? "local"}</span>
+                  {ev.country_code ? ` · ${ev.country_code}` : ""}
+                  {" · "}
+                  {new Date(ev.created_at).toLocaleString("en-IN")}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* System Runtime & Webhook Error Logs */}
+      <Card className="p-5 sm:p-6">
+        <h2 className="mb-3 text-base font-semibold">
+          System &amp; Webhook Error Logs ({systemErrorLogs.length})
+        </h2>
+        {systemErrorLogs.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)]">No runtime or webhook errors logged.</p>
+        ) : (
+          <div className="divide-y divide-[var(--border-hairline)] text-xs">
+            {systemErrorLogs.map((log) => (
+              <div key={log.id} className="space-y-1 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={log.severity === "warn" ? "warning" : "danger"}>
+                      {log.severity}
+                    </Badge>
+                    <span className="font-mono font-medium">{log.source}</span>
+                    {log.route && (
+                      <span className="text-[var(--text-secondary)]">{log.route}</span>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-[var(--text-secondary)]">
+                    {new Date(log.created_at).toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <p className="break-words text-[var(--text-primary)]">{log.message}</p>
+                {log.digest && (
+                  <p className="font-mono text-[10px] text-[var(--text-secondary)]">
+                    digest: {log.digest}
+                  </p>
+                )}
               </div>
             ))}
           </div>

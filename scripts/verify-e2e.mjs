@@ -779,6 +779,8 @@ async function run() {
     }
     const testUserIds = [creatorId, brandId, adminId].filter(Boolean);
     if (testUserIds.length > 0) {
+      await admin.from("auth_events").delete().in("user_id", testUserIds);
+      await admin.from("system_error_logs").delete().in("user_id", testUserIds);
       await admin.from("audit_logs").delete().in("actor_id", testUserIds);
       await admin.from("fraud_flags").delete().in("resolved_by", testUserIds);
       await admin.from("submission_appeals").delete().in("reviewed_by", testUserIds);

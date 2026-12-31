@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileCheck2, Trash2, Upload } from "lucide-react";
 import { Button } from "./ui/button";
@@ -22,6 +22,7 @@ export function FileUploadField({
   valueName?: string;
   onUploaded: (url: string | null, name?: string) => void;
 }) {
+  const fieldId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -53,14 +54,15 @@ export function FileUploadField({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="block text-xs font-medium text-[var(--text-secondary)]">
+      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+        <label htmlFor={fieldId} className="block text-xs font-medium text-[var(--text-secondary)]">
           {label}
         </label>
         <span className="text-[11px] text-[var(--text-secondary)]">{hint}</span>
       </div>
 
       <input
+        id={fieldId}
         ref={inputRef}
         type="file"
         accept={accept}

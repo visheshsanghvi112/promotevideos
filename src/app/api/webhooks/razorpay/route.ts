@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createAdminSupabase } from "@/lib/supabase/server";
+import { logSystemError } from "@/lib/logger";
 import { verifyRazorpayWebhookSignature } from "@/lib/razorpay";
 
 export async function POST(req: Request) {
@@ -12,6 +13,13 @@ export async function POST(req: Request) {
   const signature = req.headers.get("x-razorpay-signature");
 
   if (!verifyRazorpayWebhookSignature(rawBody, signature)) {
+    await logSystemError({
+      admin,
+      severity: "warn",
+      source: "webhook",
+      route: "/api/webhooks/razorpay",
+      message: "Invalid Razorpay webhook signature rejected",
+    });
     return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
   }
 

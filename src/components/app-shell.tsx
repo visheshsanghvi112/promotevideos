@@ -196,6 +196,12 @@ export function AppShell({
 
   async function handleSignOut() {
     try {
+      await fetch("/api/logs/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventType: "logout", provider: "system" }),
+        keepalive: true,
+      }).catch(() => {});
       const supabase = createClient();
       await supabase.auth.signOut();
       toast.success("Signed out");
@@ -207,7 +213,7 @@ export function AppShell({
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
@@ -423,7 +429,7 @@ export function AppShell({
         </div>
       )}
 
-      <div className={cn("mx-auto flex gap-6 px-3 py-5 sm:px-6 sm:py-6", showSidebar ? "max-w-7xl" : "max-w-6xl py-7")}>
+      <div className={cn("mx-auto flex w-full flex-1 gap-6 px-3 py-5 sm:px-6 sm:py-6", showSidebar ? "max-w-7xl" : "max-w-6xl py-7")}>
         {/* Desktop Sidebar (Role-Scoped) */}
         {showSidebar && (
           <aside className="hidden w-56 shrink-0 lg:block">

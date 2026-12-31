@@ -182,6 +182,12 @@ export function SettingsClient({
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
+      fetch("/api/logs/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventType: "password_updated", provider: "email" }),
+        keepalive: true,
+      }).catch(() => {});
       toast.success("Password updated");
       setNewPassword("");
     } catch (err) {
@@ -257,18 +263,18 @@ export function SettingsClient({
       const payload =
         platform === "youtube"
           ? {
-              platform,
-              handle,
-              profileUrl,
-              requireChannelMatch: true,
-              requireBioVerification: true,
-            }
+            platform,
+            handle,
+            profileUrl,
+            requireChannelMatch: true,
+            requireBioVerification: true,
+          }
           : {
-              platform,
-              handle,
-              profileUrl,
-              followersCount: Number(followersCount),
-            };
+            platform,
+            handle,
+            profileUrl,
+            followersCount: Number(followersCount),
+          };
 
       const res = await fetch("/api/social-accounts", {
         method: "POST",
@@ -452,10 +458,10 @@ export function SettingsClient({
                   platform === "youtube"
                     ? "https://youtube.com/@handle"
                     : platform === "instagram"
-                    ? "https://instagram.com/handle"
-                    : platform === "tiktok"
-                    ? "https://tiktok.com/@handle"
-                    : "https://linkedin.com/in/handle"
+                      ? "https://instagram.com/handle"
+                      : platform === "tiktok"
+                        ? "https://tiktok.com/@handle"
+                        : "https://linkedin.com/in/handle"
                 }
               />
             </div>
@@ -486,8 +492,8 @@ export function SettingsClient({
                 {connecting
                   ? "Checking…"
                   : platform === "youtube"
-                  ? "Lookup Channel & Get Code"
-                  : "Link Account"}
+                    ? "Lookup Channel & Get Code"
+                    : "Link Account"}
               </Button>
             </div>
           </form>
@@ -688,8 +694,8 @@ export function SettingsClient({
               verificationStatus === "verified"
                 ? "positive"
                 : verificationStatus === "pending"
-                ? "warning"
-                : "neutral"
+                  ? "warning"
+                  : "neutral"
             }
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
@@ -756,19 +762,19 @@ export function SettingsClient({
       {/* Creator Referral Program */}
       {!isBrand && user.referralCode && (
         <Card className="space-y-4 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <h2 className="text-base font-semibold">Creator Referral Program</h2>
               <p className="text-xs text-[var(--text-secondary)]">
                 Earn ₹100 bonus for every creator who joins via your link and completes their first verified payout.
               </p>
             </div>
-            <Gift className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <Gift className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <code className="flex-1 truncate rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-xs">
-              {`/auth?tab=register&ref=${user.referralCode}`}
+              {`${(process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "")}/auth?tab=register&ref=${user.referralCode}`}
             </code>
             <Button
               type="button"
@@ -823,6 +829,7 @@ export function SettingsClient({
             <Input
               id="sec-password"
               type="password"
+              autoComplete="new-password"
               minLength={6}
               required
               value={newPassword}

@@ -100,6 +100,25 @@ export default async function AdminPage() {
     username: string;
     created_at: string;
   }[] = [];
+  let authEvents: {
+    id: string;
+    event_type: string;
+    email_masked: string | null;
+    provider: string | null;
+    ip_address: string | null;
+    country_code: string | null;
+    error_message: string | null;
+    created_at: string;
+  }[] = [];
+  let systemErrorLogs: {
+    id: string;
+    severity: string;
+    source: string;
+    route: string | null;
+    message: string;
+    digest: string | null;
+    created_at: string;
+  }[] = [];
 
   if (admin) {
     const [
@@ -111,6 +130,8 @@ export default async function AdminPage() {
       { data: subs },
       { data: verReqs },
       { data: tickets },
+      { data: aEvents },
+      { data: eLogs },
     ] = await Promise.all([
       admin.from("ledger_entries").select("direction, amount_minor"),
       admin
@@ -147,6 +168,16 @@ export default async function AdminPage() {
         .select("id, category, subject, message, status, admin_response, created_at, profiles!support_tickets_user_id_fkey(username)")
         .order("created_at", { ascending: false })
         .limit(25),
+      admin
+        .from("auth_events")
+        .select("id, event_type, email_masked, provider, ip_address, country_code, error_message, created_at")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      admin
+        .from("system_error_logs")
+        .select("id, severity, source, route, message, digest, created_at")
+        .order("created_at", { ascending: false })
+        .limit(30),
     ]);
 
     let debits = 0;
@@ -228,6 +259,9 @@ export default async function AdminPage() {
         created_at: t.created_at,
       };
     });
+
+    authEvents = aEvents ?? [];
+    systemErrorLogs = eLogs ?? [];
   }
 
   return (
@@ -241,6 +275,8 @@ export default async function AdminPage() {
         fraudFlags={fraudFlags}
         verificationRequests={verificationRequests}
         supportTickets={supportTickets}
+        authEvents={authEvents}
+        systemErrorLogs={systemErrorLogs}
         auditLogs={auditLogs}
       />
     </AppShell>

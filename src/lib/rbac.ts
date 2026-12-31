@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
+import { logAuthEvent } from "@/lib/logger";
 
 export type AppRole = "creator" | "brand" | "admin";
 
@@ -51,6 +52,15 @@ export async function requireRole(
 
   const role = ((profile?.role as AppRole) ?? "creator");
   if (!allowedRoles.includes(role)) {
+    await logAuthEvent({
+      admin,
+      userId: user.id,
+      email: user.email,
+      eventType: "role_denied",
+      provider: "system",
+      errorMessage: forbiddenMessage,
+      metadata: { role, allowedRoles },
+    });
     return {
       ok: false,
       response: NextResponse.json({ error: forbiddenMessage }, { status: 403 }),

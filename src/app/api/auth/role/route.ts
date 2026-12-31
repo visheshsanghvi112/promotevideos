@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminEmail } from "@/lib/env";
+import { logAuthEvent } from "@/lib/logger";
 import { createServerSupabase, createAdminSupabase } from "@/lib/supabase/server";
 
 const RoleSchema = z.object({
@@ -44,6 +45,16 @@ export async function POST(req: Request) {
 
   if (role === "admin") {
     if (!isAllowlistedAdmin) {
+      await logAuthEvent({
+        admin,
+        userId: user.id,
+        email: user.email,
+        eventType: "role_denied",
+        provider: "system",
+        req,
+        errorMessage: "Self-promotion to admin blocked",
+        metadata: { requestedRole: role, currentRole: currentProfile.role },
+      });
       return NextResponse.json(
         { error: "Admin access requires an authorized operator account." },
         { status: 403 }
@@ -51,6 +62,16 @@ export async function POST(req: Request) {
     }
   } else if (currentProfile.onboarding_completed && currentProfile.role !== role && !isAllowlistedAdmin) {
     // Strictly isolate Creator and Brand accounts once onboarding is finalized
+    await logAuthEvent({
+      admin,
+      userId: user.id,
+      email: user.email,
+      eventType: "role_denied",
+      provider: "system",
+      req,
+      errorMessage: "Cross-workspace role switch blocked",
+      metadata: { requestedRole: role, currentRole: currentProfile.role },
+    });
     return NextResponse.json(
       {
         error:
@@ -103,6 +124,16 @@ export async function POST(req: Request) {
       }
     }
   }
+
+  await logAuthEvent({
+    admin,
+    userId: user.id,
+    email: user.email,
+    eventType: "onboarding_completed",
+    provider: "system",
+    req,
+    metadata: { role, orgName: orgName ?? null },
+  });
 
   return NextResponse.json({ ok: true, role, onboardingCompleted: true });
 }

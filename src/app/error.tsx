@@ -20,7 +20,18 @@ export default function AppError({
 
   useEffect(() => {
     console.error("Velo route error:", error);
-  }, [error]);
+    const msg = error instanceof Error ? error.message : String(error ?? "Unknown route error");
+    fetch("/api/logs/error", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        severity: "error",
+        route: typeof window !== "undefined" ? window.location.pathname : null,
+        message: msg.slice(0, 800),
+        digest: digest || undefined,
+      }),
+    }).catch(() => {});
+  }, [error, digest]);
 
   return (
     <div className="flex min-h-[70vh] items-center justify-center bg-[var(--bg-canvas)] px-4 py-12">

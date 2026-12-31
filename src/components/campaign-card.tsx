@@ -35,7 +35,11 @@ export function CampaignCard({
               className="mb-4 h-36 w-full rounded-xl object-cover border border-[var(--border-hairline)]"
             />
           ) : (
-            <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-3">
+            <div
+              className={`mb-4 flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-3 ${
+                hasBookmarkButton ? "pr-12" : ""
+              }`}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/12 text-xs font-bold text-[var(--accent)]">
                   {campaign.brandName[0]?.toUpperCase() ?? "V"}
@@ -50,7 +54,7 @@ export function CampaignCard({
                 </div>
               </div>
               <Badge
-                className={hasBookmarkButton ? "mr-8" : ""}
+                className="shrink-0"
                 tone={
                   campaign.status === "active"
                     ? "positive"
