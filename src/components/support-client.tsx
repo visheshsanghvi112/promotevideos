@@ -133,6 +133,7 @@ export function SupportClient({
                     </p>
                   </div>
                   <Badge
+                    className="capitalize"
                     tone={
                       t.status === "resolved" || t.status === "closed"
                         ? "positive"

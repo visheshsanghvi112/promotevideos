@@ -164,7 +164,7 @@ export default async function BrandDashboardPage() {
                 <Card key={c.id} interactive className="flex flex-col justify-between p-5">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <Badge tone={c.status === "active" ? "positive" : "warning"}>
+                      <Badge className="capitalize" tone={c.status === "active" ? "positive" : "warning"}>
                         {c.status.replace("_", " ")}
                       </Badge>
                       {c.pending_reviews > 0 && (

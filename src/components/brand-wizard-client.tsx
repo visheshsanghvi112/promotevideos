@@ -292,27 +292,35 @@ export function BrandWizardClient({ razorpayReady }: { razorpayReady: boolean })
             </div>
           </div>
 
-          <div>
-            <label className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">
+          <fieldset>
+            <legend className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">
               Accepted Platforms
-            </label>
+            </legend>
             <div className="flex flex-wrap gap-2">
-              {["youtube", "instagram", "tiktok", "linkedin"].map((p) => (
+              {(
+                [
+                  { id: "youtube", label: "YouTube" },
+                  { id: "instagram", label: "Instagram" },
+                  { id: "tiktok", label: "TikTok" },
+                  { id: "linkedin", label: "LinkedIn" },
+                ] as const
+              ).map(({ id, label }) => (
                 <button
-                  key={p}
+                  key={id}
                   type="button"
-                  onClick={() => togglePlatform(p)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-medium capitalize cursor-pointer ${
-                    platforms.includes(p)
+                  aria-pressed={platforms.includes(id)}
+                  onClick={() => togglePlatform(id)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                    platforms.includes(id)
                       ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]"
                       : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  {p}
+                  {label}
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

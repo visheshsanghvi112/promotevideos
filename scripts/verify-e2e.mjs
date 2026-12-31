@@ -779,6 +779,11 @@ async function run() {
     }
     const testUserIds = [creatorId, brandId, adminId].filter(Boolean);
     if (testUserIds.length > 0) {
+      await admin.from("withdrawal_requests").update({ settled_by: null }).in("settled_by", testUserIds);
+      await admin.from("verification_requests").update({ reviewed_by: null }).in("reviewed_by", testUserIds);
+      await admin.from("support_tickets").update({ resolved_by: null }).in("resolved_by", testUserIds);
+      await admin.from("support_tickets").delete().in("user_id", testUserIds);
+      await admin.from("verification_requests").delete().in("user_id", testUserIds);
       await admin.from("auth_events").delete().in("user_id", testUserIds);
       await admin.from("system_error_logs").delete().in("user_id", testUserIds);
       await admin.from("audit_logs").delete().in("actor_id", testUserIds);

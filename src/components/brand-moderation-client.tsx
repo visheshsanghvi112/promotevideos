@@ -369,7 +369,7 @@ export function BrandModerationClient({
         backLabel="Back to Brand Studio"
         title={campaign.title}
         badge={
-          <Badge tone={campaign.status === "active" ? "positive" : "warning"}>
+          <Badge className="capitalize" tone={campaign.status === "active" ? "positive" : "warning"}>
             {campaign.status.replace("_", " ")}
           </Badge>
         }
@@ -642,6 +642,7 @@ export function BrandModerationClient({
                     <span className="font-semibold text-sm">{s.creatorUsername}</span>
                     <Badge tone="neutral">{s.platform.toUpperCase()} · {s.socialHandle}</Badge>
                     <Badge
+                      className="capitalize"
                       tone={
                         s.status === "approved" || s.status === "tracking"
                           ? "positive"
@@ -704,6 +705,9 @@ export function BrandModerationClient({
                     (s.status === "draft" && s.draftStatus === "pending_draft")) && (
                     <>
                       <Input
+                        id={`deny-reason-${s.id}`}
+                        name={`deny-reason-${s.id}`}
+                        aria-label="Rejection reason"
                         placeholder="Rejection reason (if denying)"
                         value={denyReasons[s.id] ?? ""}
                         onChange={(e) =>
@@ -738,6 +742,8 @@ export function BrandModerationClient({
                   {["pending_review", "approved", "tracking"].includes(s.status) && s.platform !== "youtube" && (
                     <div className="flex items-center gap-2">
                       <Input
+                        id={`verified-views-${s.id}`}
+                        name={`verified-views-${s.id}`}
                         type="number"
                         inputMode="numeric"
                         min={0}
@@ -822,11 +828,13 @@ export function BrandModerationClient({
           )}
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
+              id="brand-creator-invite"
+              name="creatorInvite"
               aria-label="Creator email or username"
               value={creatorInviteTarget}
               onChange={(e) => setCreatorInviteTarget(e.target.value)}
               placeholder="Invite creator by username or email"
-              className="flex-1"
+              className="w-full shrink-0 sm:w-auto sm:flex-1"
             />
             <Button
               size="md"
@@ -849,6 +857,8 @@ export function BrandModerationClient({
         <div className="flex flex-col gap-2.5 sm:flex-row">
           <div className="min-w-0 flex-1">
             <Input
+              id="brand-team-invite"
+              name="teamInvite"
               aria-label="Teammate email or username"
               value={inviteTarget}
               onChange={(e) => setInviteTarget(e.target.value)}
@@ -857,6 +867,8 @@ export function BrandModerationClient({
           </div>
           <div className="w-full sm:w-36">
             <Select
+              id="brand-team-role"
+              name="teamRole"
               aria-label="Team member role"
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}

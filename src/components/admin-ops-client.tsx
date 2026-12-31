@@ -320,6 +320,8 @@ export function AdminOpsClient({
                 </div>
                 <div className="flex items-center gap-2">
                   <Input
+                    id={`verified-views-${item.id}`}
+                    name={`verified-views-${item.id}`}
                     type="number"
                     inputMode="numeric"
                     min={0}
@@ -401,6 +403,7 @@ export function AdminOpsClient({
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge
+                    className="capitalize"
                     tone={
                       w.status === "settled"
                         ? "positive"
@@ -414,6 +417,8 @@ export function AdminOpsClient({
                   {w.status === "pending_approval" && (
                     <div className="flex flex-wrap items-center gap-2">
                       <Input
+                        id={`utr-${w.id}`}
+                        name={`utr-${w.id}`}
                         value={utrInputs[w.id] ?? ""}
                         onChange={(e) =>
                           setUtrInputs((prev) => ({ ...prev, [w.id]: e.target.value }))
@@ -489,6 +494,7 @@ export function AdminOpsClient({
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge
+                    className="capitalize"
                     tone={
                       f.status === "cleared"
                         ? "positive"
@@ -559,6 +565,7 @@ export function AdminOpsClient({
                     <span className="font-semibold">@{v.username}</span>
                     <Badge tone="neutral">{v.subject_type === "creator_kyc" ? "Creator KYC" : "Brand KYB"}</Badge>
                     <Badge
+                      className="capitalize"
                       tone={
                         v.status === "approved"
                           ? "positive"
@@ -636,14 +643,15 @@ export function AdminOpsClient({
           <div className="divide-y divide-[var(--border-hairline)]">
             {supportTickets.map((t) => (
               <div key={t.id} className="space-y-2 py-4 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
                     <span className="font-semibold">{t.subject}</span>
-                    <span className="ml-2 text-xs text-[var(--text-secondary)]">
+                    <span className="ml-2 inline-block text-xs text-[var(--text-secondary)]">
                       @{t.username} · {t.category.toUpperCase()}
                     </span>
                   </div>
                   <Badge
+                    className="shrink-0 capitalize"
                     tone={
                       t.status === "resolved" || t.status === "closed"
                         ? "positive"
@@ -656,12 +664,15 @@ export function AdminOpsClient({
                 <p className="text-xs text-[var(--text-secondary)]">{t.message}</p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
+                    id={`ticket-reply-${t.id}`}
+                    name={`ticket-reply-${t.id}`}
+                    aria-label="Support ticket response"
                     value={ticketReplies[t.id] ?? t.admin_response ?? ""}
                     onChange={(e) =>
                       setTicketReplies((prev) => ({ ...prev, [t.id]: e.target.value }))
                     }
                     placeholder="Write support response..."
-                    className="h-9 flex-1 text-xs"
+                    className="h-9 w-full shrink-0 text-xs sm:w-auto sm:flex-1"
                   />
                   <Button
                     size="sm"
@@ -732,6 +743,7 @@ export function AdminOpsClient({
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
+                      className="capitalize"
                       tone={
                         ev.event_type.includes("failed") || ev.event_type === "role_denied"
                           ? "danger"
@@ -776,17 +788,20 @@ export function AdminOpsClient({
           <div className="divide-y divide-[var(--border-hairline)] text-xs">
             {systemErrorLogs.map((log) => (
               <div key={log.id} className="space-y-1 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={log.severity === "warn" ? "warning" : "danger"}>
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <Badge
+                      className="shrink-0 capitalize"
+                      tone={log.severity === "warn" ? "warning" : "danger"}
+                    >
                       {log.severity}
                     </Badge>
                     <span className="font-mono font-medium">{log.source}</span>
                     {log.route && (
-                      <span className="text-[var(--text-secondary)]">{log.route}</span>
+                      <span className="break-all text-[var(--text-secondary)]">{log.route}</span>
                     )}
                   </div>
-                  <span className="text-[11px] text-[var(--text-secondary)]">
+                  <span className="shrink-0 text-[11px] text-[var(--text-secondary)] sm:text-right">
                     {new Date(log.created_at).toLocaleString("en-IN")}
                   </span>
                 </div>
@@ -810,9 +825,9 @@ export function AdminOpsClient({
         ) : (
           <div className="divide-y divide-[var(--border-hairline)] text-xs">
             {auditLogs.map((log) => (
-              <div key={log.id} className="flex items-center justify-between py-2">
+              <div key={log.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span className="font-mono font-medium">{log.action}</span>
-                <span className="text-[var(--text-secondary)]">
+                <span className="shrink-0 text-[var(--text-secondary)]">
                   {log.entity_type} · {new Date(log.created_at).toLocaleString("en-IN")}
                 </span>
               </div>

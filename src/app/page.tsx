@@ -304,7 +304,7 @@ export default async function HomePage() {
                         {c.pendingCount > 0 && (
                           <Badge tone="warning">{c.pendingCount} pending review</Badge>
                         )}
-                        <Badge tone={c.status === "active" ? "positive" : "neutral"}>
+                        <Badge className="capitalize" tone={c.status === "active" ? "positive" : "neutral"}>
                           {c.status.replace("_", " ")}
                         </Badge>
                         <Link href={`/brand/campaigns/${c.id}`}>
